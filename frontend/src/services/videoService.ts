@@ -1,7 +1,7 @@
 import axios, { AxiosProgressEvent } from 'axios';
 import { getEnv } from '../utils/Env';
 import { authService } from './authService';
-import type { CategoryCount, VideoDetail, VideoLikeResponse, VideoUpdatePayload } from '../types/video';
+import type { CategoryCount, VideoDetail, VideoLikeResponse, VideoSummary, VideoUpdatePayload } from '../types/video';
 
 export interface UploadVideoPayload {
   file: File;
@@ -91,5 +91,12 @@ export const videoService = {
   getCategories: async (): Promise<CategoryCount[]> => {
     const res = await axios.get<CategoryCount[]>(`${getEnv().API_BASE_URL}/videos/categories`);
     return res.data;
+  },
+
+  getRelatedVideos: async (id: number, size = 8): Promise<VideoSummary[]> => {
+    const res = await axios.get<VideoSummary[]>(`${getEnv().API_BASE_URL}/videos/${id}/related`, {
+      params: { size },
+    });
+    return Array.isArray(res.data) ? res.data : [];
   },
 };

@@ -16,6 +16,7 @@ import { SubscriptionStatus } from '../types/user';
 import Icon from './Icon';
 import Avatar from './Avatar';
 import VideoPlayer from './VideoPlayer';
+import RelatedVideos from './RelatedVideos';
 
 const resolveMediaUrl = (value: string | undefined, fallback: string): string => {
   if (!value) return `${getEnv().MEDIA_BASE_URL}/${fallback}`;
@@ -140,131 +141,143 @@ const VideoDetailPage: React.FC = () => {
 
   return (
     <article className="video-detail-page">
-      <VideoPlayer src={videoSrc} poster={posterSrc} title={video.title} onPlay={registerView} autoPlay />
+      <div className="pt-watch-layout">
+        <div className="pt-watch-main">
+          <VideoPlayer src={videoSrc} poster={posterSrc} title={video.title} onPlay={registerView} autoPlay />
 
-      <header className="mb-3">
-        <h1 className="h3 mb-3">{video.title}</h1>
-        <div className="pt-video-actions">
-          {/* Channel: avatar + name + Subscribe, on one centre line */}
-          <div className="pt-action-row">
-            <div className="d-flex align-items-center gap-2">
-              {/* Same destination as the name link: hidden from assistive tech and the tab order */}
-              <Link to={`/users/${encodeURIComponent(video.author)}`} tabIndex={-1} aria-hidden="true">
-                <Avatar name={video.author} size={40} alt="" />
-              </Link>
-              <span className="d-flex flex-column lh-sm">
-                <Link
-                  to={`/users/${encodeURIComponent(video.author)}`}
-                  className="fw-semibold text-body text-decoration-none"
-                >
-                  {video.author}
-                </Link>
-                <span className="small text-body-secondary">{formatSubscribers(video.authorSubscriberCount ?? 0)}</span>
-              </span>
+          <header className="mb-3">
+            <h1 className="h3 mb-3">{video.title}</h1>
+            <div className="pt-video-actions">
+              {/* Channel: avatar + name + Subscribe, on one centre line */}
+              <div className="pt-action-row">
+                <div className="d-flex align-items-center gap-2">
+                  {/* Same destination as the name link: hidden from assistive tech and the tab order */}
+                  <Link to={`/users/${encodeURIComponent(video.author)}`} tabIndex={-1} aria-hidden="true">
+                    <Avatar name={video.author} size={40} alt="" />
+                  </Link>
+                  <span className="d-flex flex-column lh-sm">
+                    <Link
+                      to={`/users/${encodeURIComponent(video.author)}`}
+                      className="fw-semibold text-body text-decoration-none"
+                    >
+                      {video.author}
+                    </Link>
+                    <span className="small text-body-secondary">
+                      {formatSubscribers(video.authorSubscriberCount ?? 0)}
+                    </span>
+                  </span>
+                </div>
+                <SubscribeButton
+                  channel={video.author}
+                  subscribed={Boolean(video.subscribedByMe)}
+                  onChange={handleSubscriptionChange}
+                />
+              </div>
+
+              {/* Actions: Like, Save and (owner) Edit / Delete, all 40px pills */}
+              <div className="pt-action-row">
+                {currentUser ? (
+                  <button
+                    type="button"
+                    className={`btn ${liked ? 'btn-tint' : 'btn-soft'}`}
+                    aria-pressed={liked}
+                    onClick={handleToggleLike}
+                    disabled={likePending}
+                    aria-label={liked ? 'Unlike video' : 'Like video'}
+                  >
+                    <Icon name="thumbs-up" filled={liked} />
+                    <span>{likeCount} likes</span>
+                  </button>
+                ) : (
+                  <Link to="/login" className="btn btn-soft" aria-label="Log in to like">
+                    <Icon name="thumbs-up" />
+                    <span>{likeCount} likes</span>
+                  </Link>
+                )}
+                {video.id !== undefined && <SaveToPlaylistDropdown videoId={video.id} />}
+                {isOwner && !editing && video.id !== undefined && (
+                  <>
+                    <button type="button" className="btn btn-soft" onClick={() => setEditing(true)}>
+                      <Icon name="pencil" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-soft-danger"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setShowDeleteModal(true);
+                      }}
+                    >
+                      <Icon name="trash" />
+                      Delete
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-            <SubscribeButton
-              channel={video.author}
-              subscribed={Boolean(video.subscribedByMe)}
-              onChange={handleSubscriptionChange}
+            {likeError && (
+              <div className="alert alert-danger py-1 px-2 small mt-2 mb-0" role="alert">
+                {likeError}
+              </div>
+            )}
+          </header>
+
+          {editing && video.id !== undefined && (
+            <VideoEditForm
+              video={{ ...video, id: video.id }}
+              onSaved={(updated) => {
+                replaceVideo(updated);
+                setEditing(false);
+                showToast('Changes saved.');
+              }}
+              onCancel={() => setEditing(false)}
             />
-          </div>
+          )}
 
-          {/* Actions: Like, Save and (owner) Edit / Delete, all 40px pills */}
-          <div className="pt-action-row">
-            {currentUser ? (
-              <button
-                type="button"
-                className={`btn ${liked ? 'btn-tint' : 'btn-soft'}`}
-                aria-pressed={liked}
-                onClick={handleToggleLike}
-                disabled={likePending}
-                aria-label={liked ? 'Unlike video' : 'Like video'}
-              >
-                <Icon name="thumbs-up" filled={liked} />
-                <span>{likeCount} likes</span>
-              </button>
-            ) : (
-              <Link to="/login" className="btn btn-soft" aria-label="Log in to like">
-                <Icon name="thumbs-up" />
-                <span>{likeCount} likes</span>
-              </Link>
+          {video.categories && video.categories.length > 0 && (
+            <div className="mb-2">
+              <span className="text-body-secondary small me-2">Categories:</span>
+              {video.categories.map((cat) => (
+                <span key={cat} className="badge bg-primary-subtle text-primary-emphasis me-1">
+                  {cat}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {video.tags && video.tags.length > 0 && (
+            <div className="mb-3">
+              <span className="text-body-secondary small me-2">Tags:</span>
+              {video.tags.map((tag) => (
+                <span key={tag} className="badge bg-secondary-subtle text-secondary-emphasis me-1">
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <section className="card bg-body-tertiary border-0 p-3 mb-0" aria-label="Description">
+            <p className="fw-semibold small mb-1">
+              <span>{formatViews(video.views)}</span>
+              {video.uploadDate && <span className="ms-2">Uploaded on {formatDate(video.uploadDate)}</span>}
+            </p>
+            {video.description && (
+              <p className="card-text mb-0" style={{ whiteSpace: 'pre-line' }}>
+                {video.description}
+              </p>
             )}
-            {video.id !== undefined && <SaveToPlaylistDropdown videoId={video.id} />}
-            {isOwner && !editing && video.id !== undefined && (
-              <>
-                <button type="button" className="btn btn-soft" onClick={() => setEditing(true)}>
-                  <Icon name="pencil" />
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-soft-danger"
-                  onClick={() => {
-                    setDeleteError(null);
-                    setShowDeleteModal(true);
-                  }}
-                >
-                  <Icon name="trash" />
-                  Delete
-                </button>
-              </>
-            )}
-          </div>
+          </section>
         </div>
-        {likeError && (
-          <div className="alert alert-danger py-1 px-2 small mt-2 mb-0" role="alert">
-            {likeError}
-          </div>
-        )}
-      </header>
 
-      {editing && video.id !== undefined && (
-        <VideoEditForm
-          video={{ ...video, id: video.id }}
-          onSaved={(updated) => {
-            replaceVideo(updated);
-            setEditing(false);
-            showToast('Changes saved.');
-          }}
-          onCancel={() => setEditing(false)}
-        />
-      )}
+        <aside className="pt-watch-related" aria-label="Related videos">
+          {video.id !== undefined && <RelatedVideos videoId={video.id} />}
+        </aside>
 
-      {video.categories && video.categories.length > 0 && (
-        <div className="mb-2">
-          <span className="text-body-secondary small me-2">Categories:</span>
-          {video.categories.map((cat) => (
-            <span key={cat} className="badge bg-primary-subtle text-primary-emphasis me-1">
-              {cat}
-            </span>
-          ))}
+        <div className="pt-watch-comments">
+          {video.id !== undefined && <CommentSection videoId={video.id} initialCommentCount={video.commentCount} />}
         </div>
-      )}
-
-      {video.tags && video.tags.length > 0 && (
-        <div className="mb-3">
-          <span className="text-body-secondary small me-2">Tags:</span>
-          {video.tags.map((tag) => (
-            <span key={tag} className="badge bg-secondary-subtle text-secondary-emphasis me-1">
-              #{tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      <section className="card bg-body-tertiary border-0 p-3 mb-4" aria-label="Description">
-        <p className="fw-semibold small mb-1">
-          <span>{formatViews(video.views)}</span>
-          {video.uploadDate && <span className="ms-2">Uploaded on {formatDate(video.uploadDate)}</span>}
-        </p>
-        {video.description && (
-          <p className="card-text mb-0" style={{ whiteSpace: 'pre-line' }}>
-            {video.description}
-          </p>
-        )}
-      </section>
-
-      {video.id !== undefined && <CommentSection videoId={video.id} initialCommentCount={video.commentCount} />}
+      </div>
 
       {showDeleteModal && (
         <>

@@ -64,6 +64,13 @@ public class VideosController {
         return ResponseEntity.ok(videoService.getVideo(id));
     }
 
+    @GetMapping("/{id}/related")
+    public ResponseEntity<List<VideoSummaryDto>> getRelatedVideos(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "8") int size) {
+        return ResponseEntity.ok(videoService.getRelatedVideos(id, size));
+    }
+
     @PostMapping("/{id}/views")
     public ResponseEntity<Void> registerView(@PathVariable Long id) {
         videoService.registerView(id);

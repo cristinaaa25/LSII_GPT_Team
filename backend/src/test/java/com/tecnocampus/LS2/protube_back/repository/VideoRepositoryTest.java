@@ -2,6 +2,7 @@ package com.tecnocampus.LS2.protube_back.repository;
 
 import com.tecnocampus.LS2.protube_back.domain.User;
 import com.tecnocampus.LS2.protube_back.domain.Video;
+import com.tecnocampus.LS2.protube_back.dto.VideoSummaryDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -281,5 +282,76 @@ class VideoRepositoryTest {
         assertThat(saved.equals(null)).isFalse();
         assertThat(saved.equals(new Object())).isFalse();
         assertThat(saved.hashCode()).isEqualTo(saved.getId().hashCode());
+    }
+
+    private Video persistVideoWithMetadata(String title, List<String> tags, List<String> categories, long views) {
+        Video video = new Video(title, "desc", title + ".mp4", title + ".webp", 60.0, 1280, 720, uploader);
+        video.setTags(new ArrayList<>(tags));
+        video.setCategories(new ArrayList<>(categories));
+        video.setViewCount(views);
+        return entityManager.persistFlushFind(video);
+    }
+
+    @Test
+    void findRelatedVideosRanksBySharedTagsAndCategoriesThenViewsExcludesSelfAndFills() {
+        Video target = persistVideoWithMetadata("Target", List.of("java", "spring"), List.of("Education", "Tech"), 99_999L);
+
+        // Score = 2*1 + 1*1 = 3 (1 shared tag + 1 shared category)
+        Video tagAndCat = persistVideoWithMetadata("TagAndCat", List.of("JAVA"), List.of("tech"), 5L);
+        // Score = 2*0 + 1*2 = 2, higher views than tagOnly
+        Video twoCats = persistVideoWithMetadata("TwoCats", List.of("python"), List.of("education", "TECH"), 100L);
+        // Score = 2*1 + 1*0 = 2, lower views than twoCats
+        Video tagOnly = persistVideoWithMetadata("TagOnly", List.of("Spring"), List.of("Cooking"), 10L);
+        // Score = 2*0 + 1*1 = 1, even with very high views ranks after score 2
+        Video oneCatHighViews = persistVideoWithMetadata("OneCatHighViews", List.of("rust"), List.of("Education"), 9_000L);
+        // Score = 0, fills remaining slots by views descending
+        Video fillHigh = persistVideoWithMetadata("FillHigh", List.of("gaming"), List.of("Gaming"), 500L);
+        Video fillLow = persistVideoWithMetadata("FillLow", List.of(), List.of(), 50L);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<VideoSummaryDto> related = videoRepository.findRelatedVideos(target.getId(), PageRequest.of(0, 8));
+
+        assertThat(related)
+                .extracting(VideoSummaryDto::id)
+                .doesNotContain(target.getId())
+                .containsExactly(
+                        tagAndCat.getId(),
+                        twoCats.getId(),
+                        tagOnly.getId(),
+                        oneCatHighViews.getId(),
+                        fillHigh.getId(),
+                        fillLow.getId()
+                );
+
+        // Respects requested size limit
+        List<VideoSummaryDto> capped = videoRepository.findRelatedVideos(target.getId(), PageRequest.of(0, 3));
+        assertThat(capped)
+                .extracting(VideoSummaryDto::id)
+                .containsExactly(tagAndCat.getId(), twoCats.getId(), tagOnly.getId());
+    }
+
+    @Test
+    void findRelatedVideosDoesNotDoubleCountDuplicateTagsOrCategoriesAndFillsWhenTargetHasNone() {
+        Video target = persistVideoWithMetadata("NoMeta", List.of(), List.of(), 10_000L);
+        Video mostViewed = persistVideoWithMetadata("MostViewed", List.of("a"), List.of("b"), 400L);
+        Video leastViewed = persistVideoWithMetadata("LeastViewed", List.of("a"), List.of("b"), 100L);
+
+        List<VideoSummaryDto> fillOnly = videoRepository.findRelatedVideos(target.getId(), PageRequest.of(0, 8));
+        assertThat(fillOnly)
+                .extracting(VideoSummaryDto::id)
+                .containsExactly(mostViewed.getId(), leastViewed.getId());
+
+        // Duplicate tags/categories on target or candidate count once per distinct lowercase label
+        Video dupTarget = persistVideoWithMetadata("DupTarget", List.of("Java", "java"), List.of("Tech", "tech"), 1L);
+        Video dupCandidate = persistVideoWithMetadata("DupCand", List.of("JAVA", "java"), List.of("TECH"), 10L);
+        Video singleTag = persistVideoWithMetadata("SingleTag", List.of("java"), List.of("Tech"), 20L);
+
+        List<VideoSummaryDto> dupResult = videoRepository.findRelatedVideos(dupTarget.getId(), PageRequest.of(0, 2));
+        // Both have 1 distinct shared tag + 1 distinct shared category = score 3, so singleTag wins on views (20 > 10)
+        assertThat(dupResult)
+                .extracting(VideoSummaryDto::id)
+                .containsExactly(singleTag.getId(), dupCandidate.getId());
     }
 }

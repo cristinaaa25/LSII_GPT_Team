@@ -73,6 +73,9 @@ const mockVideoResponse = (video: VideoDetail = sampleVideo) => {
         },
       });
     }
+    if (typeof url === 'string' && url.includes('/related')) {
+      return Promise.resolve({ data: [] });
+    }
     return Promise.resolve({ data: video });
   });
 };
@@ -290,7 +293,9 @@ describe('VideoDetailPage', () => {
       expect(screen.queryByText('#nature')).not.toBeInTheDocument();
       expect(screen.getByRole('region', { name: 'Description' })).toHaveTextContent('New text');
       expect(screen.getByRole('status')).toHaveTextContent('Changes saved.');
-      expect(mockedGet.mock.calls.filter(([url]) => !/\/comments|\/playlists/.test(String(url)))).toHaveLength(1);
+      expect(
+        mockedGet.mock.calls.filter(([url]) => !/\/comments|\/playlists|\/related/.test(String(url)))
+      ).toHaveLength(1);
 
       fireEvent.click(screen.getByRole('button', { name: 'Close notification' }));
       expect(screen.queryByText('Changes saved.')).not.toBeInTheDocument();
@@ -595,6 +600,9 @@ describe('VideoDetailPage', () => {
             data: { content: [], page: 0, size: 10, totalElements: 0, totalPages: 1, last: true },
           });
         }
+        if (typeof url === 'string' && url.includes('/related')) {
+          return Promise.resolve({ data: [] });
+        }
         if (typeof url === 'string' && url.includes('/users/me/playlists')) {
           return Promise.resolve({
             data: [
@@ -707,6 +715,30 @@ describe('VideoDetailPage', () => {
       expect(errorAlert).toBeInTheDocument();
       expect(errorAlert).toHaveTextContent('Network error: failed to delete');
       expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+  });
+
+  describe('related videos', () => {
+    it('renders the related videos sidebar on the video page', async () => {
+      mockedGet.mockImplementation((url: string) => {
+        if (typeof url === 'string' && url.includes('/comments')) {
+          return Promise.resolve({
+            data: { content: [], page: 0, size: 10, totalElements: 0, totalPages: 1, last: true },
+          });
+        }
+        if (typeof url === 'string' && url.includes('/related')) {
+          return Promise.resolve({
+            data: [{ id: 99, title: 'Ocean Life', author: 'marine', duration: 180, views: 450, thumbnail: '99.webp' }],
+          });
+        }
+        return Promise.resolve({ data: sampleVideo });
+      });
+
+      renderWithRoute();
+
+      expect(await screen.findByRole('heading', { level: 2, name: 'Related videos' })).toBeInTheDocument();
+      const relatedLink = await screen.findByRole('link', { name: 'Ocean Life' });
+      expect(relatedLink).toHaveAttribute('href', '/videos/99');
     });
   });
 });

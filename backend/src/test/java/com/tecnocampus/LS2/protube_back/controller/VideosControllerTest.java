@@ -214,6 +214,57 @@ class VideosControllerTest {
     }
 
     @Test
+    void getRelatedVideosUsesDefaultSizeAndReturnsSummaries() throws Exception {
+        var related = List.of(
+                new VideoSummaryDto(10L, "Related A", "alice", 45.0, 800L, "10.webp"),
+                new VideoSummaryDto(11L, "Related B", "bob", 20.0, 300L, "11.webp")
+        );
+        when(videoService.getRelatedVideos(42L, 8)).thenReturn(related);
+
+        mockMvc.perform(get("/api/videos/42/related"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(10))
+                .andExpect(jsonPath("$[0].title").value("Related A"))
+                .andExpect(jsonPath("$[0].author").value("alice"))
+                .andExpect(jsonPath("$[0].duration").value(45.0))
+                .andExpect(jsonPath("$[0].views").value(800))
+                .andExpect(jsonPath("$[0].thumbnail").value("10.webp"));
+
+        verify(videoService).getRelatedVideos(42L, 8);
+    }
+
+    @Test
+    void getRelatedVideosForwardsCustomSize() throws Exception {
+        when(videoService.getRelatedVideos(42L, 4)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/videos/42/related").param("size", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        verify(videoService).getRelatedVideos(42L, 4);
+    }
+
+    @Test
+    void getRelatedVideosReturns404ForUnknownVideo() throws Exception {
+        when(videoService.getRelatedVideos(999L, 8)).thenThrow(new NotFoundException("Video not found with id 999"));
+
+        mockMvc.perform(get("/api/videos/999/related"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Video not found with id 999"));
+    }
+
+    @Test
+    void getRelatedVideosReturns400ForInvalidSize() throws Exception {
+        when(videoService.getRelatedVideos(42L, 0))
+                .thenThrow(new InvalidRequestException("size must be between 1 and 100"));
+
+        mockMvc.perform(get("/api/videos/42/related").param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("size must be between 1 and 100"));
+    }
+
+    @Test
     void registerViewReturnsOk() throws Exception {
         doNothing().when(videoService).registerView(42L);
 
