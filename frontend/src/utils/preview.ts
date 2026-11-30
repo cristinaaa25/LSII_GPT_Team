@@ -136,12 +136,12 @@ export function canHoverPreview(): boolean {
  * Priority order:
  * 1. Uses explicit videoUrl if present (normalizing relative vs absolute paths).
  * 2. Otherwise substitutes thumbnail file extension with .mp4.
- * 3. Falls back to `${id}.mp4` appended to the media base URL.
+ * 3. Returns null: the database id is not the stored file name, so `${id}.mp4` would not exist.
  *
  * @param {VideoSummary} video - The summary object containing video metadata.
- * @returns {string} The fully resolved preview video stream source URL.
+ * @returns {string | null} The fully resolved preview video stream source URL, or null when it cannot be derived.
  */
-export function resolvePreviewSrc(video: VideoSummary): string {
+export function resolvePreviewSrc(video: VideoSummary): string | null {
   const applicationEnvironmentSettings = getEnv();
   const configuredMediaBaseUrl = applicationEnvironmentSettings.MEDIA_BASE_URL;
 
@@ -172,6 +172,6 @@ export function resolvePreviewSrc(video: VideoSummary): string {
     return `${configuredMediaBaseUrl}/${normalizedThumbnailPathString}`;
   }
 
-  // Case 3: Absolute fallback using video ID
-  return `${configuredMediaBaseUrl}/${video.id}.mp4`;
+  // Case 3: No media to derive the file name from (the database id is not the stored file name)
+  return null;
 }
