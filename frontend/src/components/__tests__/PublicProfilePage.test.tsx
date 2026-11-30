@@ -264,14 +264,14 @@ describe('PublicProfilePage', () => {
         videos: [video(1, 'First')],
         totalVideos: 1,
         hasMore: false,
-        loadMoreError: 'Network error',
+        loadMoreError: 'Failed to load more videos',
       })
     );
 
     renderPublicProfile();
 
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more videos: Network error');
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load more videos');
   });
 
   describe('subscription', () => {

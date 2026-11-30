@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ToastContext, ToastVariant } from './ToastContext';
 
 interface ToastItem {
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export const ToastProvider: React.FC<Props> = ({ children, duration = 4000 }) => {
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -60,7 +62,7 @@ export const ToastProvider: React.FC<Props> = ({ children, duration = 4000 }) =>
             <button
               type="button"
               className="btn-close"
-              aria-label="Close notification"
+              aria-label={t('toast.close')}
               onClick={() => dismiss(toast.id)}
             />
           </div>

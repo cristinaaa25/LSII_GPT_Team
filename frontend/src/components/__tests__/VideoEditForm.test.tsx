@@ -81,8 +81,16 @@ describe('VideoEditForm', () => {
   it.each([
     [{ response: { status: 403 } }, 'You can only edit your own videos.'],
     [{ response: { status: 401 } }, 'Your session has expired. Please log in again.'],
-    [{ response: { status: 400, data: { detail: 'Tags must not be blank' } } }, 'Tags must not be blank'],
-    [new Error('Network Error'), 'Network Error'],
+    [{ response: { status: 400, data: { detail: 'Tags must not be blank' } } }, 'Tags cannot be empty.'],
+    [
+      { response: { status: 400, data: { detail: 'Title must not exceed 255 characters' } } },
+      'The title cannot exceed 255 characters.',
+    ],
+    [
+      { response: { status: 400, data: { detail: 'Something else' } } },
+      'The request is not valid. Check the data and try again.',
+    ],
+    [new Error('Network Error'), 'Failed to save changes'],
   ])('shows the server error %#', async (error, message) => {
     mockedUpdate.mockRejectedValueOnce(error);
     const { onSaved } = renderForm();

@@ -679,6 +679,18 @@ textarea.form-control {
   white-space: nowrap;
 }
 
+/* Language selector: a compact pill like the other header controls (Bootstrap's .form-select is full width) */
+.pt-language-select {
+  width: auto;
+  flex: 0 0 auto;
+  height: var(--pt-control-h);
+  padding-block: 0;
+  padding-inline-start: var(--pt-control-px);
+  border-radius: var(--pt-radius-pill);
+  font-size: var(--pt-control-font);
+  font-weight: 600;
+}
+
 /* Square icon buttons (theme toggle, hamburger): round, same height as the rest */
 .pt-icon-btn {
   display: inline-flex;

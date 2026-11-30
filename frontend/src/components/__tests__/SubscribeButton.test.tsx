@@ -130,7 +130,7 @@ describe('SubscribeButton', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
     });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not update the subscription: Network down');
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to update subscription');
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled();
   });

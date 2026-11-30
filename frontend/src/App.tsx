@@ -1,5 +1,6 @@
 import React from 'react';
 import './App.css';
+import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import VideoCatalog from './components/VideoCatalog';
 import VideoDetailPage from './components/VideoDetailPage';
@@ -28,13 +29,14 @@ interface AppProps {
 }
 
 export const AppContent: React.FC = () => {
+  const { t } = useTranslation();
   const location = useLocation();
 
   return (
     <div className="App">
       <ScrollToTop />
       <a href="#main-content" className="skip-link">
-        Skip to content
+        {t('app.skipToContent')}
       </a>
       <Header />
       <main id="main-content" className="container py-4" tabIndex={-1}>

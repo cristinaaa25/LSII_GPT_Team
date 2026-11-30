@@ -89,7 +89,7 @@ describe('usePublicProfile', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(result.current.error).toBe('Network error');
+    expect(result.current.error).toBe('Failed to load profile');
     expect(result.current.notFound).toBe(false);
   });
 
@@ -206,7 +206,7 @@ describe('usePublicProfile', () => {
       await result.current.loadMore();
     });
 
-    expect(result.current.loadMoreError).toBe('Network error');
+    expect(result.current.loadMoreError).toBe('Failed to load more videos');
     expect(result.current.videos.map((v) => v.id)).toEqual([2]);
     expect(result.current.hasMore).toBe(true);
   });

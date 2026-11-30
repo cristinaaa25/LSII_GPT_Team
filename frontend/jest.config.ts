@@ -1,11 +1,12 @@
 import { createDefaultPreset } from 'ts-jest';
 
-const tsJestTransformCfg = createDefaultPreset().transform;
+// esModuleInterop: CommonJS packages without a `default` export (i18next) and JSON locale files need it under Jest
+const tsJestTransformCfg = createDefaultPreset({ tsconfig: { esModuleInterop: true } }).transform;
 
 /** @type {import("jest").Config} **/
 export default {
   preset: 'ts-jest',
-  setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
+  setupFilesAfterEnv: ['<rootDir>/jest.setup.ts', '<rootDir>/src/i18n/testSetup.ts'],
   testEnvironment: 'jest-environment-jsdom',
   transform: {
     ...tsJestTransformCfg,

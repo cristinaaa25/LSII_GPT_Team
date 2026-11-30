@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import { UserAnalytics } from '../types/analytics';
 import { analyticsService } from '../services/analyticsService';
 import { useAuth } from './useAuth';
@@ -30,7 +31,7 @@ export const useAnalytics = (): UseAnalyticsResult => {
       const data = await analyticsService.getMyAnalytics(token);
       setAnalytics(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load analytics');
+      setError(translateError(err, 'errors.load.analytics'));
     } finally {
       setLoading(false);
     }

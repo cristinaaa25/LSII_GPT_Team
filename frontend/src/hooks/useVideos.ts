@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import axios from 'axios';
 import { getEnv } from '../utils/Env';
 import type { Page, VideoSummary } from '../types/video';
@@ -60,7 +61,7 @@ export function useVideos(pageSize = DEFAULT_PAGE_SIZE, query?: string, category
         }
       } catch (e: unknown) {
         if (!ignore) {
-          setError(e instanceof Error ? e.message : 'Unknown error');
+          setError(translateError(e, 'errors.load.videos'));
           setLoading(false);
         }
       }
@@ -92,7 +93,7 @@ export function useVideos(pageSize = DEFAULT_PAGE_SIZE, query?: string, category
         setHasMore(!response.data.last);
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unknown error');
+      setError(translateError(e, 'errors.load.videos'));
     } finally {
       inFlight.current = false;
       setLoading(false);

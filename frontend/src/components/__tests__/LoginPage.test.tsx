@@ -102,7 +102,7 @@ describe('LoginPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Log In$/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email/username or password.');
     expect(screen.queryByText('Home Page Content')).not.toBeInTheDocument();
   });
 
@@ -115,7 +115,7 @@ describe('LoginPage', () => {
     fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
     fireEvent.click(screen.getByRole('button', { name: /^Log In$/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Network failure');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Login failed. Please check your credentials.');
   });
 
   it('displays fallback error message when unknown error is thrown', async () => {

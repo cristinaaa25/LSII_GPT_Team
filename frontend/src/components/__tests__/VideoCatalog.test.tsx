@@ -144,7 +144,7 @@ describe('VideoCatalog', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Error loading videos: Network Error');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load videos');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByRole('heading', { name: 'Video 1' })).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe('VideoCatalog', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unknown error');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load videos');
   });
 
   it('renders category chips and sort select above the catalog', async () => {

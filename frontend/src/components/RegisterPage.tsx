@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { translateError } from '../i18n/errors';
 import GoogleLoginButton from './GoogleLoginButton';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const RegisterPage: React.FC = () => {
+  const { t } = useTranslation();
   const { register } = useAuth();
   const navigate = useNavigate();
 
@@ -26,17 +29,17 @@ export const RegisterPage: React.FC = () => {
     const trimmedEmail = email.trim();
 
     if (!trimmedUsername || trimmedUsername.length < 3) {
-      setError('Username must be at least 3 characters');
+      setError(t('register.usernameTooShort'));
       return;
     }
 
     if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
-      setError('Please provide a valid email address');
+      setError(t('register.emailInvalid'));
       return;
     }
 
     if (!password || password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(t('register.passwordTooShort'));
       return;
     }
 
@@ -51,14 +54,8 @@ export const RegisterPage: React.FC = () => {
       });
       navigate('/', { replace: true });
     } catch (err: unknown) {
-      if (err && typeof err === 'object' && 'response' in err) {
-        const res = (err as { response?: { data?: { detail?: string; message?: string } } }).response;
-        setError(res?.data?.detail || res?.data?.message || 'Registration failed');
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Registration failed. Please check your details.');
-      }
+      // Known 400/409 messages (username/email taken, invalid email...) become field-specific translated texts
+      setError(translateError(err, 'register.failed'));
     } finally {
       setIsLoading(false);
     }
@@ -70,7 +67,7 @@ export const RegisterPage: React.FC = () => {
         <div className="col-12 col-sm-10 col-md-8 col-lg-6">
           <div className="card shadow-sm border-0">
             <div className="card-body p-4">
-              <h2 className="card-title text-center mb-4">Create Your ProTube Account</h2>
+              <h2 className="card-title text-center mb-4">{t('register.title')}</h2>
 
               {error && (
                 <div className="alert alert-danger" role="alert">
@@ -81,7 +78,7 @@ export const RegisterPage: React.FC = () => {
               <form onSubmit={handleSubmit} noValidate>
                 <div className="mb-3">
                   <label htmlFor="username" className="form-label">
-                    Username <span className="text-danger">*</span>
+                    {t('register.username')} <span className="text-danger">*</span>
                   </label>
                   <input
                     type="text"
@@ -90,7 +87,7 @@ export const RegisterPage: React.FC = () => {
                     name="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Choose a username (min 3 chars)"
+                    placeholder={t('register.usernamePlaceholder')}
                     disabled={isLoading}
                     autoComplete="username"
                   />
@@ -98,7 +95,7 @@ export const RegisterPage: React.FC = () => {
 
                 <div className="mb-3">
                   <label htmlFor="email" className="form-label">
-                    Email address <span className="text-danger">*</span>
+                    {t('register.email')} <span className="text-danger">*</span>
                   </label>
                   <input
                     type="email"
@@ -115,7 +112,7 @@ export const RegisterPage: React.FC = () => {
 
                 <div className="mb-3">
                   <label htmlFor="password" className="form-label">
-                    Password <span className="text-danger">*</span>
+                    {t('register.password')} <span className="text-danger">*</span>
                   </label>
                   <input
                     type="password"
@@ -124,7 +121,7 @@ export const RegisterPage: React.FC = () => {
                     name="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 8 characters"
+                    placeholder={t('register.passwordPlaceholder')}
                     disabled={isLoading}
                     autoComplete="new-password"
                   />
@@ -132,7 +129,7 @@ export const RegisterPage: React.FC = () => {
 
                 <div className="mb-3">
                   <label htmlFor="avatarUrl" className="form-label">
-                    Avatar URL <span className="text-muted">(optional)</span>
+                    {t('register.avatarUrl')} <span className="text-muted">{t('register.optional')}</span>
                   </label>
                   <input
                     type="url"
@@ -148,7 +145,7 @@ export const RegisterPage: React.FC = () => {
 
                 <div className="mb-4">
                   <label htmlFor="description" className="form-label">
-                    Bio / Description <span className="text-muted">(optional)</span>
+                    {t('register.description')} <span className="text-muted">{t('register.optional')}</span>
                   </label>
                   <textarea
                     className="form-control"
@@ -157,21 +154,21 @@ export const RegisterPage: React.FC = () => {
                     rows={3}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Tell us a bit about yourself"
+                    placeholder={t('register.descriptionPlaceholder')}
                     disabled={isLoading}
                   />
                 </div>
 
                 <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isLoading}>
-                  {isLoading ? 'Creating account...' : 'Register'}
+                  {isLoading ? t('register.submitting') : t('register.submit')}
                 </button>
               </form>
 
               <GoogleLoginButton />
 
               <div className="text-center mt-3">
-                <span className="text-muted">Already have an account? </span>
-                <Link to="/login">Log In</Link>
+                <span className="text-muted">{t('register.haveAccount')} </span>
+                <Link to="/login">{t('register.loginLink')}</Link>
               </div>
             </div>
           </div>

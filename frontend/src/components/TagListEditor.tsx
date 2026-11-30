@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 
 /** Editable list of short labels (tags, categories): add with Enter or the button, remove with ×. */
 const TagListEditor: React.FC<Props> = ({ id, label, values, onChange, maxItems, maxLength, placeholder }) => {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -20,11 +22,11 @@ const TagListEditor: React.FC<Props> = ({ id, label, values, onChange, maxItems,
     const value = draft.trim();
     if (!value) return;
     if (values.some((v) => v.toLowerCase() === value.toLowerCase())) {
-      setError(`"${value}" is already in the list`);
+      setError(t('tagEditor.duplicate', { value }));
       return;
     }
     if (values.length >= maxItems) {
-      setError(`You can add at most ${maxItems} items`);
+      setError(t('tagEditor.max', { max: maxItems }));
       return;
     }
     onChange([...values, value]);
@@ -46,7 +48,7 @@ const TagListEditor: React.FC<Props> = ({ id, label, values, onChange, maxItems,
         {label}
       </label>
       {values.length > 0 && (
-        <ul className="list-unstyled d-flex flex-wrap gap-2 mb-2" aria-label={`${label} list`}>
+        <ul className="list-unstyled d-flex flex-wrap gap-2 mb-2" aria-label={t('tagEditor.list', { label })}>
           {values.map((value, index) => (
             // Imported videos may repeat a tag, so the text alone is not a unique key
             <li
@@ -58,7 +60,7 @@ const TagListEditor: React.FC<Props> = ({ id, label, values, onChange, maxItems,
                 type="button"
                 className="btn-close ms-2"
                 style={{ fontSize: '0.6rem' }}
-                aria-label={`Remove ${value}`}
+                aria-label={t('tagEditor.remove', { value })}
                 onClick={() => onChange(values.filter((_, i) => i !== index))}
               />
             </li>
@@ -81,7 +83,7 @@ const TagListEditor: React.FC<Props> = ({ id, label, values, onChange, maxItems,
         />
         <button type="button" className="btn btn-soft" onClick={addDraft} disabled={!draft.trim()}>
           <Icon name="plus" />
-          Add
+          {t('tagEditor.add')}
         </button>
       </div>
       {error && <div className="invalid-feedback d-block">{error}</div>}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { VideoSummary } from '../types/video';
 import { getEnv } from '../utils/Env';
@@ -22,6 +23,7 @@ interface VideoCardProps {
  * Handles mouse hover interactions to trigger delayed video previews with full coordinator management.
  */
 const VideoCard: React.FC<VideoCardProps> = ({ video }) => {
+  const { t } = useTranslation();
   // ==========================================
   // CONSTANTS AND COMPUTED VALUES
   // ==========================================
@@ -272,7 +274,7 @@ const VideoCard: React.FC<VideoCardProps> = ({ video }) => {
           {formattedDurationValue && (
             <span
               className="badge text-bg-dark bg-opacity-75 position-absolute bottom-0 end-0 m-2"
-              aria-label="Duration"
+              aria-label={t('videoCard.duration')}
             >
               {formattedDurationValue}
             </span>
@@ -289,7 +291,7 @@ const VideoCard: React.FC<VideoCardProps> = ({ video }) => {
           <Link
             to={authorRoutePathUrl}
             className="text-decoration-none text-body-secondary"
-            aria-label={`Author ${video.author}`}
+            aria-label={t('videoCard.author', { author: video.author })}
           >
             {video.author}
           </Link>

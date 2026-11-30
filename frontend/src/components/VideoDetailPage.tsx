@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CommentSection from './CommentSection';
 import VideoEditForm from './VideoEditForm';
@@ -10,8 +11,9 @@ import { AuthContext } from '../context/AuthContext';
 import { useVideoDetail } from '../hooks/useVideoDetail';
 import { useToast } from '../hooks/useToast';
 import { videoService } from '../services/videoService';
+import { translateError } from '../i18n/errors';
 import { getEnv } from '../utils/Env';
-import { formatDate, formatSubscribers, formatViews } from '../utils/format';
+import { formatDate, formatNumber, formatSubscribers, formatViews } from '../utils/format';
 import { SubscriptionStatus } from '../types/user';
 import Icon from './Icon';
 import Avatar from './Avatar';
@@ -28,6 +30,7 @@ const resolveMediaUrl = (value: string | undefined, fallback: string): string =>
 };
 
 const VideoDetailPage: React.FC = () => {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { video, loading, error, notFound, registerView, replaceVideo } = useVideoDetail(id);
@@ -73,8 +76,7 @@ const VideoDetailPage: React.FC = () => {
       setShowDeleteModal(false);
       navigate(`/users/${encodeURIComponent(video.author)}`);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete video';
-      setDeleteError(msg);
+      setDeleteError(translateError(err, 'video.errors.delete', { byStatus: { 403: 'video.errors.forbidden' } }));
     } finally {
       setIsDeleting(false);
     }
@@ -103,7 +105,7 @@ const VideoDetailPage: React.FC = () => {
     } catch (err: unknown) {
       setUserLiked(prevLiked);
       setLikeOffset(prevOffset);
-      setLikeError(err instanceof Error ? err.message : 'Failed to update like');
+      setLikeError(translateError(err, 'video.errors.like'));
     } finally {
       setLikePending(false);
     }
@@ -113,28 +115,23 @@ const VideoDetailPage: React.FC = () => {
   const posterSrc = video?.thumbnailUrl ? resolveMediaUrl(video.thumbnailUrl, '') : undefined;
 
   if (loading) {
-    return <Skeleton label="Loading video" variant="detail" />;
+    return <Skeleton label={t('video.loading')} variant="detail" />;
   }
 
   if (error) {
     return (
       <div className="alert alert-danger my-4 text-center" role="alert">
-        <h2 className="h4 alert-heading">Could not load video</h2>
-        <p className="mb-3">Something went wrong while loading this video. Please try again later.</p>
+        <h2 className="h4 alert-heading">{t('video.loadErrorTitle')}</h2>
+        <p className="mb-3">{t('video.loadErrorMessage')}</p>
         <Link to="/" className="btn btn-primary">
-          Back to catalog
+          {t('video.backToCatalog')}
         </Link>
       </div>
     );
   }
 
   if (notFound || !video) {
-    return (
-      <NotFoundPage
-        title="Video Not Found"
-        message="The video you are looking for does not exist or may have been removed."
-      />
-    );
+    return <NotFoundPage title={t('video.notFoundTitle')} message={t('video.notFoundMessage')} />;
   }
 
   const isOwner = currentUser !== null && currentUser.username === video.author;
@@ -183,15 +180,15 @@ const VideoDetailPage: React.FC = () => {
                     aria-pressed={liked}
                     onClick={handleToggleLike}
                     disabled={likePending}
-                    aria-label={liked ? 'Unlike video' : 'Like video'}
+                    aria-label={liked ? t('video.unlike') : t('video.like')}
                   >
                     <Icon name="thumbs-up" filled={liked} />
-                    <span>{likeCount} likes</span>
+                    <span>{t('video.likes', { count: likeCount, value: formatNumber(likeCount) })}</span>
                   </button>
                 ) : (
-                  <Link to="/login" className="btn btn-soft" aria-label="Log in to like">
+                  <Link to="/login" className="btn btn-soft" aria-label={t('video.loginToLike')}>
                     <Icon name="thumbs-up" />
-                    <span>{likeCount} likes</span>
+                    <span>{t('video.likes', { count: likeCount, value: formatNumber(likeCount) })}</span>
                   </Link>
                 )}
                 {video.id !== undefined && <SaveToPlaylistDropdown videoId={video.id} />}
@@ -199,7 +196,7 @@ const VideoDetailPage: React.FC = () => {
                   <>
                     <button type="button" className="btn btn-soft" onClick={() => setEditing(true)}>
                       <Icon name="pencil" />
-                      Edit
+                      {t('video.edit')}
                     </button>
                     <button
                       type="button"
@@ -210,7 +207,7 @@ const VideoDetailPage: React.FC = () => {
                       }}
                     >
                       <Icon name="trash" />
-                      Delete
+                      {t('video.delete')}
                     </button>
                   </>
                 )}
@@ -229,7 +226,7 @@ const VideoDetailPage: React.FC = () => {
               onSaved={(updated) => {
                 replaceVideo(updated);
                 setEditing(false);
-                showToast('Changes saved.');
+                showToast(t('video.saved'));
               }}
               onCancel={() => setEditing(false)}
             />
@@ -237,7 +234,7 @@ const VideoDetailPage: React.FC = () => {
 
           {video.categories && video.categories.length > 0 && (
             <div className="mb-2">
-              <span className="text-body-secondary small me-2">Categories:</span>
+              <span className="text-body-secondary small me-2">{t('video.categories')}</span>
               {video.categories.map((cat) => (
                 <span key={cat} className="badge bg-primary-subtle text-primary-emphasis me-1">
                   {cat}
@@ -248,7 +245,7 @@ const VideoDetailPage: React.FC = () => {
 
           {video.tags && video.tags.length > 0 && (
             <div className="mb-3">
-              <span className="text-body-secondary small me-2">Tags:</span>
+              <span className="text-body-secondary small me-2">{t('video.tags')}</span>
               {video.tags.map((tag) => (
                 <span key={tag} className="badge bg-secondary-subtle text-secondary-emphasis me-1">
                   #{tag}
@@ -257,10 +254,12 @@ const VideoDetailPage: React.FC = () => {
             </div>
           )}
 
-          <section className="card bg-body-tertiary border-0 p-3 mb-0" aria-label="Description">
+          <section className="card bg-body-tertiary border-0 p-3 mb-0" aria-label={t('video.description')}>
             <p className="fw-semibold small mb-1">
               <span>{formatViews(video.views)}</span>
-              {video.uploadDate && <span className="ms-2">Uploaded on {formatDate(video.uploadDate)}</span>}
+              {video.uploadDate && (
+                <span className="ms-2">{t('video.uploadedOn', { date: formatDate(video.uploadDate) })}</span>
+              )}
             </p>
             {video.description && (
               <p className="card-text mb-0" style={{ whiteSpace: 'pre-line' }}>
@@ -270,7 +269,7 @@ const VideoDetailPage: React.FC = () => {
           </section>
         </div>
 
-        <aside className="pt-watch-related" aria-label="Related videos">
+        <aside className="pt-watch-related" aria-label={t('video.related')}>
           {video.id !== undefined && <RelatedVideos videoId={video.id} />}
         </aside>
 
@@ -292,12 +291,12 @@ const VideoDetailPage: React.FC = () => {
               <div className="modal-content">
                 <div className="modal-header">
                   <h2 className="modal-title h5" id="delete-video-modal-title">
-                    Delete Video
+                    {t('video.deleteTitle')}
                   </h2>
                   <button
                     type="button"
                     className="btn-close"
-                    aria-label="Close"
+                    aria-label={t('video.close')}
                     disabled={isDeleting}
                     onClick={() => {
                       if (!isDeleting) {
@@ -313,7 +312,7 @@ const VideoDetailPage: React.FC = () => {
                       {deleteError}
                     </div>
                   )}
-                  <p className="mb-0">Are you sure you want to delete this video? This action cannot be undone.</p>
+                  <p className="mb-0">{t('video.deleteConfirm')}</p>
                 </div>
                 <div className="modal-footer">
                   <button
@@ -325,10 +324,10 @@ const VideoDetailPage: React.FC = () => {
                       setDeleteError(null);
                     }}
                   >
-                    Cancel
+                    {t('video.cancel')}
                   </button>
                   <button type="button" className="btn btn-danger" disabled={isDeleting} onClick={handleDeleteVideo}>
-                    {isDeleting ? 'Deleting...' : 'Delete'}
+                    {isDeleting ? t('video.deleting') : t('video.delete')}
                   </button>
                 </div>
               </div>

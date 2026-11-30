@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import type { CategoryCount } from '../types/video';
 import { videoService } from '../services/videoService';
 
@@ -22,7 +23,7 @@ export function useCategories(enabled = true): UseCategoriesResult {
       const data = await videoService.getCategories();
       setCategories(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load categories');
+      setError(translateError(err, 'errors.load.categories'));
     } finally {
       setLoading(false);
     }

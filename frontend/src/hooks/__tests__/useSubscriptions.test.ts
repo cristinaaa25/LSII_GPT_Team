@@ -113,7 +113,7 @@ describe('useSubscriptions', () => {
       await result.current.loadMore();
     });
 
-    expect(result.current.loadMoreError).toBe('Timeout');
+    expect(result.current.loadMoreError).toBe('Failed to load more videos');
     expect(result.current.videos.map((v) => v.id)).toEqual([2]);
     expect(result.current.hasMore).toBe(true);
   });
@@ -141,7 +141,7 @@ describe('useSubscriptions', () => {
 
     const { result } = renderHook(() => useSubscriptions());
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.error).toBe('Server down');
+    expect(result.current.error).toBe('Failed to load subscriptions');
 
     await act(async () => {
       await result.current.refresh();

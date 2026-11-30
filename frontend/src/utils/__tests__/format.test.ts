@@ -1,5 +1,7 @@
+import i18n from '../../i18n';
 import {
   formatChartDate,
+  formatNumber,
   formatDate,
   formatDuration,
   formatSubscribers,
@@ -76,8 +78,8 @@ describe('resolveAvatarUrl', () => {
 });
 
 describe('formatChartDate', () => {
-  it('slices MM-DD from ISO date string', () => {
-    expect(formatChartDate('2026-11-04')).toBe('11-04');
+  it('formats an ISO date as a short day and month', () => {
+    expect(formatChartDate('2026-11-04')).toBe('Nov 4');
   });
 
   it('returns short or non-date strings unchanged', () => {
@@ -106,5 +108,33 @@ describe('formatTimeAgo', () => {
     expect(formatTimeAgo(null, now)).toBe('');
     expect(formatTimeAgo(undefined, now)).toBe('');
     expect(formatTimeAgo('not-a-date', now)).toBe('');
+  });
+});
+
+describe('formatting in the current language', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('formats numbers, views, subscribers and dates in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    expect(formatNumber(12345)).toBe('12.345');
+    expect(formatViews(1)).toBe('1 visualización');
+    expect(formatViews(2_500_000)).toMatch(/^2,5\s?M visualizaciones$/);
+    expect(formatSubscribers(1)).toBe('1 suscriptor');
+    expect(formatSubscribers(12345)).toBe('12.345 suscriptores');
+    expect(formatDate('2024-05-15T10:00:00Z')).toMatch(/15 may 2024/);
+    expect(formatChartDate('2026-11-04')).toBe('4 nov');
+    const now = Date.parse('2026-01-01T12:00:00Z');
+    expect(formatTimeAgo('2026-01-01T11:59:30Z', now)).toBe('justo ahora');
+    expect(formatTimeAgo('2026-01-01T10:00:00Z', now)).toBe('hace 2 horas');
+  });
+
+  it('formats views and relative times in Catalan', async () => {
+    await i18n.changeLanguage('ca');
+    expect(formatViews(2)).toBe('2 visualitzacions');
+    expect(formatSubscribers(0)).toBe('0 subscriptors');
+    const now = Date.parse('2026-01-01T12:00:00Z');
+    expect(formatTimeAgo('2026-01-01T11:55:00Z', now)).toBe('fa 5 minuts');
   });
 });

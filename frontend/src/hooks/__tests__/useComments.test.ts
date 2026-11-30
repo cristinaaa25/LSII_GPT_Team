@@ -89,7 +89,7 @@ describe('useComments hook', () => {
     const { result } = renderHook(() => useComments(42));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.error).toBe('Network error');
+    expect(result.current.error).toBe('Failed to load comments');
   });
 
   it('adds a new comment and prepends it to the list', async () => {

@@ -239,7 +239,7 @@ describe('SaveToPlaylistDropdown', () => {
     renderComponent(true);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load playlists');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     });

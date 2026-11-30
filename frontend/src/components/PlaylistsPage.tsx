@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { usePlaylists } from '../hooks/usePlaylists';
-import { extractErrorMessage } from '../services/playlistService';
+import { translateError } from '../i18n/errors';
 import type { PlaylistSummary } from '../types/playlist';
 import Skeleton from './Skeleton';
 import Icon from './Icon';
@@ -9,6 +10,7 @@ import EmptyState from './EmptyState';
 
 /** Protected page listing the user's private playlists ("Watch later" first) with create/rename/delete. */
 export const PlaylistsPage: React.FC = () => {
+  const { t } = useTranslation();
   const { playlists, loading, error, createPlaylist, renamePlaylist, deletePlaylist, refresh } = usePlaylists();
 
   const [newName, setNewName] = useState('');
@@ -27,7 +29,7 @@ export const PlaylistsPage: React.FC = () => {
     event.preventDefault();
     const trimmed = newName.trim();
     if (!trimmed) {
-      setCreateError('Playlist name is required');
+      setCreateError(t('playlists.nameRequired'));
       return;
     }
     setCreating(true);
@@ -36,7 +38,7 @@ export const PlaylistsPage: React.FC = () => {
       await createPlaylist(trimmed);
       setNewName('');
     } catch (err) {
-      setCreateError(extractErrorMessage(err, 'Failed to create playlist'));
+      setCreateError(translateError(err, 'playlists.errors.create'));
     } finally {
       setCreating(false);
     }
@@ -52,7 +54,7 @@ export const PlaylistsPage: React.FC = () => {
     event.preventDefault();
     const trimmed = editName.trim();
     if (!trimmed) {
-      setActionError('Playlist name is required');
+      setActionError(t('playlists.nameRequired'));
       return;
     }
     setRenaming(true);
@@ -61,7 +63,7 @@ export const PlaylistsPage: React.FC = () => {
       await renamePlaylist(id, trimmed);
       setEditingId(null);
     } catch (err) {
-      setActionError(extractErrorMessage(err, 'Failed to rename playlist'));
+      setActionError(translateError(err, 'playlists.errors.rename'));
     } finally {
       setRenaming(false);
     }
@@ -75,24 +77,24 @@ export const PlaylistsPage: React.FC = () => {
       await deletePlaylist(deleteTarget.id);
       setDeleteTarget(null);
     } catch (err) {
-      setActionError(extractErrorMessage(err, 'Failed to delete playlist'));
+      setActionError(translateError(err, 'playlists.errors.delete'));
     } finally {
       setDeleting(false);
     }
   };
 
   if (loading) {
-    return <Skeleton label="Loading playlists" variant="list" />;
+    return <Skeleton label={t('playlists.loading')} variant="list" />;
   }
 
   if (error) {
     return (
       <div className="alert alert-danger my-4 text-center" role="alert">
-        <h2 className="h4 alert-heading">Error Loading Playlists</h2>
+        <h2 className="h4 alert-heading">{t('playlists.loadErrorTitle')}</h2>
         <p className="mb-3">{error}</p>
         <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
           <Icon name="refresh" />
-          Try again
+          {t('playlists.tryAgain')}
         </button>
       </div>
     );
@@ -101,17 +103,17 @@ export const PlaylistsPage: React.FC = () => {
   return (
     <div className="playlists-page py-3">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <h1 className="h3 mb-0">Playlists</h1>
+        <h1 className="h3 mb-0">{t('playlists.title')}</h1>
         <form
           className="pt-input-pill pt-create-form"
           onSubmit={(e) => void handleCreate(e)}
-          aria-label="Create playlist"
+          aria-label={t('playlists.createForm')}
         >
           <input
             type="text"
             className="form-control"
-            placeholder="New playlist name"
-            aria-label="New playlist name"
+            placeholder={t('playlists.newName')}
+            aria-label={t('playlists.newName')}
             maxLength={100}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -119,7 +121,7 @@ export const PlaylistsPage: React.FC = () => {
           />
           <button type="submit" className="btn btn-primary" disabled={creating}>
             <Icon name="plus" />
-            {creating ? 'Creating...' : 'New list'}
+            {creating ? t('playlists.creating') : t('playlists.newList')}
           </button>
         </form>
       </div>
@@ -138,13 +140,13 @@ export const PlaylistsPage: React.FC = () => {
 
       {playlists.length === 0 && (
         <EmptyState
-          message="You have no playlists yet."
-          description="Create one above, or save a video to Watch later from its page."
+          message={t('playlists.empty')}
+          description={t('playlists.emptyDescription')}
           illustration="playlist"
         />
       )}
 
-      <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3" role="list" aria-label="Your playlists">
+      <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3" role="list" aria-label={t('playlists.yours')}>
         {playlists.map((playlist) => (
           <div key={playlist.id} className="col" role="listitem">
             <div className="card h-100 shadow-sm">
@@ -158,7 +160,7 @@ export const PlaylistsPage: React.FC = () => {
                       <input
                         type="text"
                         className="form-control form-control-sm"
-                        aria-label="Rename playlist"
+                        aria-label={t('playlists.rename')}
                         maxLength={100}
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
@@ -167,7 +169,7 @@ export const PlaylistsPage: React.FC = () => {
                       />
                       <button type="submit" className="btn btn-primary btn-sm" disabled={renaming}>
                         <Icon name="check" />
-                        {renaming ? 'Saving...' : 'Save'}
+                        {renaming ? t('playlists.saving') : t('playlists.save')}
                       </button>
                     </div>
                     <button
@@ -176,7 +178,7 @@ export const PlaylistsPage: React.FC = () => {
                       disabled={renaming}
                       onClick={() => setEditingId(null)}
                     >
-                      Cancel
+                      {t('playlists.cancel')}
                     </button>
                   </form>
                 ) : (
@@ -184,15 +186,17 @@ export const PlaylistsPage: React.FC = () => {
                     <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
                       <h2 className="h5 card-title mb-0 text-truncate">
                         <Link to={`/playlists/${playlist.id}`} className="text-decoration-none">
-                          {playlist.name}
+                          {playlist.watchLater ? t('playlists.watchLater') : playlist.name}
                         </Link>
                       </h2>
                       {playlist.watchLater && (
-                        <span className="badge bg-secondary-subtle text-secondary-emphasis">Default</span>
+                        <span className="badge bg-secondary-subtle text-secondary-emphasis">
+                          {t('playlists.default')}
+                        </span>
                       )}
                     </div>
                     <p className="card-text text-body-secondary small mb-0">
-                      {playlist.videoCount} {playlist.videoCount === 1 ? 'video' : 'videos'}
+                      {t('playlists.videoCount', { count: playlist.videoCount })}
                     </p>
                   </div>
                 )}
@@ -200,13 +204,13 @@ export const PlaylistsPage: React.FC = () => {
                 <div className="d-flex justify-content-between align-items-center gap-2">
                   <Link to={`/playlists/${playlist.id}`} className="btn btn-tint btn-sm">
                     <Icon name="open" />
-                    Open
+                    {t('playlists.open')}
                   </Link>
                   {!playlist.watchLater && editingId !== playlist.id && (
                     <div className="d-flex gap-1">
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleStartEdit(playlist)}>
                         <Icon name="pencil" />
-                        Rename
+                        {t('playlists.renameButton')}
                       </button>
                       <button
                         type="button"
@@ -217,7 +221,7 @@ export const PlaylistsPage: React.FC = () => {
                         }}
                       >
                         <Icon name="trash" />
-                        Delete
+                        {t('playlists.delete')}
                       </button>
                     </div>
                   )}
@@ -241,12 +245,12 @@ export const PlaylistsPage: React.FC = () => {
               <div className="modal-content">
                 <div className="modal-header">
                   <h2 className="modal-title h5" id="delete-playlist-modal-title">
-                    Delete Playlist
+                    {t('playlists.deleteTitle')}
                   </h2>
                   <button
                     type="button"
                     className="btn-close"
-                    aria-label="Close"
+                    aria-label={t('playlists.close')}
                     disabled={deleting}
                     onClick={() => setDeleteTarget(null)}
                   />
@@ -258,7 +262,9 @@ export const PlaylistsPage: React.FC = () => {
                     </div>
                   )}
                   <p className="mb-0">
-                    Are you sure you want to delete <strong>{deleteTarget.name}</strong>?
+                    {t('playlists.deleteConfirmBefore')}
+                    <strong>{deleteTarget.name}</strong>
+                    {t('playlists.deleteConfirmAfter')}
                   </p>
                 </div>
                 <div className="modal-footer">
@@ -268,7 +274,7 @@ export const PlaylistsPage: React.FC = () => {
                     disabled={deleting}
                     onClick={() => setDeleteTarget(null)}
                   >
-                    Cancel
+                    {t('playlists.cancel')}
                   </button>
                   <button
                     type="button"
@@ -276,7 +282,7 @@ export const PlaylistsPage: React.FC = () => {
                     disabled={deleting}
                     onClick={() => void handleConfirmDelete()}
                   >
-                    {deleting ? 'Deleting...' : 'Confirm delete'}
+                    {deleting ? t('playlists.deleting') : t('playlists.confirmDelete')}
                   </button>
                 </div>
               </div>

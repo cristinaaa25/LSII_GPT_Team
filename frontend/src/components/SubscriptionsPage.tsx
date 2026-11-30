@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSubscriptions } from '../hooks/useSubscriptions';
 import VideoCard from './VideoCard';
@@ -9,20 +10,21 @@ import EmptyState from './EmptyState';
 
 /** Protected page: the channels the user follows and the newest videos from them. */
 export const SubscriptionsPage: React.FC = () => {
+  const { t } = useTranslation();
   const { channels, videos, totalVideos, loading, error, hasMore, loadingMore, loadMoreError, loadMore, refresh } =
     useSubscriptions();
 
   if (loading) {
-    return <Skeleton label="Loading subscriptions" variant="cards" />;
+    return <Skeleton label={t('subscriptions.loading')} variant="cards" />;
   }
 
   if (error) {
     return (
       <div className="alert alert-danger my-4 text-center" role="alert">
-        <h2 className="h4 alert-heading">Error Loading Subscriptions</h2>
+        <h2 className="h4 alert-heading">{t('subscriptions.loadErrorTitle')}</h2>
         <p className="mb-3">{error}</p>
         <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
-          Try again
+          {t('common.tryAgain')}
         </button>
       </div>
     );
@@ -31,13 +33,13 @@ export const SubscriptionsPage: React.FC = () => {
   if (channels.length === 0) {
     return (
       <div className="subscriptions-page py-3">
-        <h1 className="h3 mb-4">Subscriptions</h1>
+        <h1 className="h3 mb-4">{t('subscriptions.title')}</h1>
         <EmptyState
-          message="You are not subscribed to any channel yet."
+          message={t('subscriptions.empty')}
           illustration="people"
           action={
             <Link to="/" className="btn btn-primary">
-              Browse videos
+              {t('common.browseVideos')}
             </Link>
           }
         />
@@ -47,11 +49,11 @@ export const SubscriptionsPage: React.FC = () => {
 
   return (
     <div className="subscriptions-page py-3">
-      <h1 className="h3 mb-4">Subscriptions</h1>
+      <h1 className="h3 mb-4">{t('subscriptions.title')}</h1>
 
-      <section aria-label="Subscribed channels" className="mb-5">
+      <section aria-label={t('subscriptions.channelsSection')} className="mb-5">
         <h2 className="h5 mb-3">
-          Channels <span className="text-body-secondary fs-6">({channels.length})</span>
+          {t('subscriptions.channels')} <span className="text-body-secondary fs-6">({channels.length})</span>
         </h2>
         <ul className="list-unstyled d-flex flex-wrap gap-3 mb-0">
           {channels.map((channel) => {
@@ -74,13 +76,13 @@ export const SubscriptionsPage: React.FC = () => {
         </ul>
       </section>
 
-      <section aria-label="Subscription feed">
+      <section aria-label={t('subscriptions.feed')}>
         <h2 className="h5 mb-3">
-          Latest videos <span className="text-body-secondary fs-6">({totalVideos})</span>
+          {t('subscriptions.latest')} <span className="text-body-secondary fs-6">({totalVideos})</span>
         </h2>
 
         {videos.length === 0 ? (
-          <EmptyState message="Your channels have not uploaded any videos yet." illustration="videos" />
+          <EmptyState message={t('subscriptions.noVideos')} illustration="videos" />
         ) : (
           <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
             {videos.map((video) => (
@@ -93,14 +95,14 @@ export const SubscriptionsPage: React.FC = () => {
 
         {loadMoreError && (
           <div className="alert alert-danger mt-3 text-center" role="alert">
-            Could not load more videos: {loadMoreError}
+            {loadMoreError}
           </div>
         )}
 
         {hasMore && (
           <div className="text-center mt-4">
             <button type="button" className="btn btn-soft" onClick={() => void loadMore()} disabled={loadingMore}>
-              {loadingMore ? 'Loading...' : 'Load more'}
+              {loadingMore ? t('common.loading') : t('common.loadMore')}
             </button>
           </div>
         )}
