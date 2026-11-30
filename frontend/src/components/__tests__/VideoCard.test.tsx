@@ -211,6 +211,25 @@ describe('VideoCard', () => {
     expect(playMock).not.toHaveBeenCalled();
   });
 
+  it('renders no preview video when there is neither videoUrl nor thumbnail', () => {
+    render(
+      <MemoryRouter>
+        <VideoCard video={{ id: 93, title: 'Cats', author: 'Cat Channel', duration: 100, views: 1, thumbnail: null }} />
+      </MemoryRouter>
+    );
+
+    const card = screen.getByRole('article', { name: 'Cats' });
+    expect(card.querySelector('video')).toBeNull();
+
+    fireEvent.mouseEnter(card);
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+
+    expect(playMock).not.toHaveBeenCalled();
+    expect(previewCoordinator.getActiveId()).toBeNull();
+  });
+
   it('does not play preview on devices without hover support', () => {
     window.matchMedia = jest.fn().mockImplementation((query: string) => ({
       matches: false,

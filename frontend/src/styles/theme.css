@@ -934,13 +934,26 @@ textarea.form-control {
   border-radius: var(--pt-radius);
 }
 
-.pt-related-thumb-link {
+/* Thumbnail fills the left side of the card edge to edge (the card's overflow: hidden rounds its corners) */
+.pt-related-thumb {
+  display: block;
   width: 9.5rem;
+  min-height: calc(9.5rem * 9 / 16);
+  align-self: stretch;
+}
+
+.pt-related-thumb-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 @media (max-width: 400px) {
-  .pt-related-thumb-link {
+  .pt-related-thumb {
     width: 8rem;
+    min-height: calc(8rem * 9 / 16);
   }
 }
 
