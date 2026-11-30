@@ -1,6 +1,7 @@
 package com.tecnocampus.LS2.protube_back.repository;
 
 import com.tecnocampus.LS2.protube_back.domain.Video;
+import com.tecnocampus.LS2.protube_back.dto.VideoSummaryDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -129,4 +130,35 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
             """)
     Page<Video> search(@Param("pattern") String pattern, @Param("prefix") String prefix,
                        @Param("wordPrefix") String wordPrefix, Pageable pageable);
+
+    /**
+     * Related videos for {@code videoId}, ranked by shared tags (weight 2) and shared categories (weight 1),
+     * then most viewed, excluding the video itself. Videos with 0 overlap still rank after matches by views,
+     * automatically filling remaining slots up to the requested page size in one portable query (no N+1).
+     */
+    @Query("""
+            SELECT new com.tecnocampus.LS2.protube_back.dto.VideoSummaryDto(
+                v.id,
+                v.title,
+                u.username,
+                v.duration,
+                v.viewCount,
+                v.thumbnailUrl
+            )
+            FROM Video v
+            JOIN v.uploader u
+            WHERE v.id <> :videoId
+            ORDER BY
+                (2 * (SELECT COUNT(DISTINCT LOWER(t1)) FROM Video vt JOIN vt.tags t1
+                      WHERE vt = v AND LOWER(t1) IN (
+                          SELECT LOWER(t2) FROM Video src1 JOIN src1.tags t2 WHERE src1.id = :videoId
+                      ))
+                 + (SELECT COUNT(DISTINCT LOWER(c1)) FROM Video vc JOIN vc.categories c1
+                    WHERE vc = v AND LOWER(c1) IN (
+                        SELECT LOWER(c2) FROM Video src2 JOIN src2.categories c2 WHERE src2.id = :videoId
+                    ))) DESC,
+                v.viewCount DESC,
+                v.id DESC
+            """)
+    List<VideoSummaryDto> findRelatedVideos(@Param("videoId") Long videoId, Pageable pageable);
 }

@@ -892,6 +892,66 @@ textarea.form-control {
   color: var(--pt-accent);
 }
 
+/* Watch page: player + details and comments on the left, related videos beside on desktop and below on mobile */
+.pt-watch-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.pt-watch-main,
+.pt-watch-related,
+.pt-watch-comments {
+  min-width: 0;
+}
+
+@media (min-width: 992px) {
+  .pt-watch-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-rows: auto 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .pt-watch-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .pt-watch-related {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .pt-watch-comments {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+.pt-related-card {
+  border-radius: var(--pt-radius);
+}
+
+.pt-related-thumb-link {
+  width: 9.5rem;
+}
+
+@media (max-width: 400px) {
+  .pt-related-thumb-link {
+    width: 8rem;
+  }
+}
+
+.pt-related-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.3;
+}
+
 /* ---------- Video player (always dark, whatever the page theme) ---------- */
 
 .pt-player {

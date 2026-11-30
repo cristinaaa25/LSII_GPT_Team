@@ -197,4 +197,27 @@ describe('videoService', () => {
       expect(mockedAxios.get).toHaveBeenCalledWith('other/videos/categories');
     });
   });
+
+  describe('getRelatedVideos', () => {
+    it('fetches related videos with the requested size', async () => {
+      const mockRelated = [
+        { id: 10, title: 'Related 1', author: 'alice', duration: 90, views: 500, thumbnail: '10.webp' },
+      ];
+      mockedAxios.get.mockResolvedValueOnce({ data: mockRelated });
+
+      const result = await videoService.getRelatedVideos(42, 8);
+
+      expect(result).toEqual(mockRelated);
+      expect(mockedAxios.get).toHaveBeenCalledWith('other/videos/42/related', { params: { size: 8 } });
+    });
+
+    it('returns empty array when response data is not an array', async () => {
+      mockedAxios.get.mockResolvedValueOnce({ data: null });
+
+      const result = await videoService.getRelatedVideos(42);
+
+      expect(result).toEqual([]);
+      expect(mockedAxios.get).toHaveBeenCalledWith('other/videos/42/related', { params: { size: 8 } });
+    });
+  });
 });

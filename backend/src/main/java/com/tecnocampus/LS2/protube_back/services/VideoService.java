@@ -246,6 +246,24 @@ public class VideoService {
         return toDetailFor(video, commentCount, likedByMe, currentUser);
     }
 
+    /**
+     * Returns up to {@code size} videos related to {@code id}, ranked by shared tags (x2) and categories (x1),
+     * then views, excluding the video itself and filling any remaining slots with the most viewed videos.
+     */
+    @Transactional(readOnly = true)
+    public List<VideoSummaryDto> getRelatedVideos(Long id, int size) {
+        if (id == null) {
+            throw new InvalidRequestException("Video id must not be null");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new InvalidRequestException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        if (!videoRepository.existsById(id)) {
+            throw new NotFoundException("Video not found with id " + id);
+        }
+        return videoRepository.findRelatedVideos(id, PageRequest.of(0, size));
+    }
+
     @Transactional
     public VideoDetailDto uploadVideo(
             MultipartFile file,

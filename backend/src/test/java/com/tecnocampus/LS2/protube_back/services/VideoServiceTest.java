@@ -1196,4 +1196,48 @@ class VideoServiceTest {
         assertThat(store).exists();
         assertThat(inside).doesNotExist();
     }
+
+    @Test
+    void getRelatedVideos_returnsRepositoryResults() {
+        List<VideoSummaryDto> expected = List.of(
+                new VideoSummaryDto(2L, "Related 1", "bob", 40.0, 500L, "2.webp"),
+                new VideoSummaryDto(3L, "Related 2", "carol", 25.0, 200L, "3.webp")
+        );
+        when(videoRepository.existsById(42L)).thenReturn(true);
+        when(videoRepository.findRelatedVideos(42L, PageRequest.of(0, 8))).thenReturn(expected);
+
+        List<VideoSummaryDto> actual = videoService.getRelatedVideos(42L, 8);
+
+        assertThat(actual).isEqualTo(expected);
+        verify(videoRepository).existsById(42L);
+        verify(videoRepository).findRelatedVideos(42L, PageRequest.of(0, 8));
+    }
+
+    @Test
+    void getRelatedVideos_unknownId_throwsNotFound() {
+        when(videoRepository.existsById(999L)).thenReturn(false);
+
+        assertThatThrownBy(() -> videoService.getRelatedVideos(999L, 8))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Video not found with id 999");
+
+        verify(videoRepository, never()).findRelatedVideos(any(), any());
+    }
+
+    @Test
+    void getRelatedVideos_invalidInput_throwsInvalidRequest() {
+        assertThatThrownBy(() -> videoService.getRelatedVideos(null, 8))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Video id must not be null");
+
+        assertThatThrownBy(() -> videoService.getRelatedVideos(42L, 0))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("size must be between 1 and " + VideoService.MAX_PAGE_SIZE);
+
+        assertThatThrownBy(() -> videoService.getRelatedVideos(42L, VideoService.MAX_PAGE_SIZE + 1))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("size must be between 1 and " + VideoService.MAX_PAGE_SIZE);
+
+        verifyNoInteractions(videoRepository);
+    }
 }
