@@ -1,5 +1,12 @@
 import i18n from '..';
-import { getErrorDetail, getErrorStatus, translateError, translateKnownDetail, TRANSLATED_STATUSES } from '../errors';
+import {
+  getErrorDetail,
+  getErrorStatus,
+  getRetryAfterSeconds,
+  translateError,
+  translateKnownDetail,
+  TRANSLATED_STATUSES,
+} from '../errors';
 
 const apiError = (status: number, detail?: unknown) => ({
   response: { status, data: detail === undefined ? {} : detail },
@@ -83,5 +90,16 @@ describe('translateError', () => {
   it('returns null for details it does not know', () => {
     expect(translateKnownDetail(undefined)).toBeNull();
     expect(translateKnownDetail('Unexpected')).toBeNull();
+  });
+
+  it('reads Retry-After seconds from plain headers or AxiosHeaders-like objects', () => {
+    expect(getRetryAfterSeconds({ response: { headers: { 'retry-after': '120' } } })).toBe(120);
+    expect(getRetryAfterSeconds({ response: { headers: { 'Retry-After': '45' } } })).toBe(45);
+    expect(
+      getRetryAfterSeconds({ response: { headers: { get: (k: string) => (k === 'retry-after' ? '900' : null) } } })
+    ).toBe(900);
+    expect(getRetryAfterSeconds({ response: { headers: { 'retry-after': '0' } } })).toBeUndefined();
+    expect(getRetryAfterSeconds({ response: { headers: { 'retry-after': 'abc' } } })).toBeUndefined();
+    expect(getRetryAfterSeconds(new Error('nope'))).toBeUndefined();
   });
 });

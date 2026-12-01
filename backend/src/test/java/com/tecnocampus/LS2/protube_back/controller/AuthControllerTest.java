@@ -8,12 +8,14 @@ import com.tecnocampus.LS2.protube_back.dto.RegisterRequestDto;
 import com.tecnocampus.LS2.protube_back.dto.UserDto;
 import com.tecnocampus.LS2.protube_back.exception.ConflictException;
 import com.tecnocampus.LS2.protube_back.exception.InvalidRequestException;
+import com.tecnocampus.LS2.protube_back.exception.TooManyLoginAttemptsException;
 import com.tecnocampus.LS2.protube_back.services.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -22,9 +24,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -128,7 +132,7 @@ class AuthControllerTest {
         UserDto userDto = new UserDto(1L, "alice", "alice@example.com", null, null, null);
         AuthResponseDto responseDto = new AuthResponseDto("jwt-token-xyz", userDto);
 
-        when(authService.login(any(LoginRequestDto.class))).thenReturn(responseDto);
+        when(authService.login(any(LoginRequestDto.class), eq("127.0.0.1"))).thenReturn(responseDto);
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -142,7 +146,7 @@ class AuthControllerTest {
     void loginReturns401WhenBadCredentials() throws Exception {
         LoginRequestDto request = new LoginRequestDto("alice@example.com", "wrong-password");
 
-        when(authService.login(any(LoginRequestDto.class)))
+        when(authService.login(any(LoginRequestDto.class), any()))
                 .thenThrow(new BadCredentialsException("Invalid credentials"));
 
         mockMvc.perform(post("/api/auth/login")
@@ -150,6 +154,25 @@ class AuthControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.detail").value("Invalid credentials"));
+    }
+
+    @Test
+    void loginReturns429WithRetryAfterHeaderWhenRateLimited() throws Exception {
+        LoginRequestDto request = new LoginRequestDto("alice@example.com", "wrong-password");
+
+        when(authService.login(any(LoginRequestDto.class), eq("203.0.113.10")))
+                .thenThrow(new TooManyLoginAttemptsException(900));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .with(req -> {
+                            req.setRemoteAddr("203.0.113.10");
+                            return req;
+                        })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "900"))
+                .andExpect(jsonPath("$.detail").value("Too many failed login attempts. Please try again in 15 minutes."));
     }
 
     @Test

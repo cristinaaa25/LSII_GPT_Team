@@ -2,8 +2,10 @@ package com.tecnocampus.LS2.protube_back.exception;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -59,6 +61,17 @@ class ApiExceptionHandlerTest {
 
         ProblemDetail missingPart = handler.handleMissingRequestPart(new MissingServletRequestPartException("file"));
         assertThat(missingPart.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+
+        ResponseEntity<ProblemDetail> rateLimited = handler.handleTooManyLoginAttempts(new TooManyLoginAttemptsException(125));
+        assertThat(rateLimited.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(rateLimited.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("125");
+        assertThat(rateLimited.getBody()).isNotNull();
+        assertThat(rateLimited.getBody().getDetail()).contains("3 minutes");
+
+        ResponseEntity<ProblemDetail> rateLimitedSeconds = handler.handleTooManyLoginAttempts(new TooManyLoginAttemptsException(45));
+        assertThat(rateLimitedSeconds.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("45");
+        assertThat(rateLimitedSeconds.getBody()).isNotNull();
+        assertThat(rateLimitedSeconds.getBody().getDetail()).contains("45 seconds");
     }
 
     @Test

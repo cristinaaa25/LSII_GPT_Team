@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { translateError } from '../i18n/errors';
+import { getErrorStatus, getRetryAfterSeconds, translateError } from '../i18n/errors';
 import GoogleLoginButton from './GoogleLoginButton';
 
 // Error codes the backend sends after a failed Google login (/login?error=<code>)
@@ -23,11 +23,37 @@ export const LoginPage: React.FC = () => {
   // Only known codes are shown: the query string itself is never rendered
   const googleErrorKey = GOOGLE_ERRORS.get(searchParams.get('error') ?? '');
   const [error, setError] = useState<string | null>(googleErrorKey ? t(googleErrorKey) : null);
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (retryAfterSeconds === null || retryAfterSeconds <= 0) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      setRetryAfterSeconds((prev) => {
+        if (prev === null || prev <= 1) {
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAfterSeconds]);
+
+  const formatRetryTime = (totalSeconds: number): string => {
+    if (totalSeconds >= 60) {
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = String(totalSeconds % 60).padStart(2, '0');
+      return t('login.timeMinutesSeconds', { minutes, seconds });
+    }
+    return t('login.timeSeconds', { seconds: totalSeconds });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setRetryAfterSeconds(null);
 
     if (!email.trim()) {
       setError(t('login.emailOrUsernameRequired'));
@@ -44,11 +70,21 @@ export const LoginPage: React.FC = () => {
       const from = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/';
       navigate(from, { replace: true });
     } catch (err: unknown) {
-      setError(translateError(err, 'login.failed', { byStatus: { 401: 'errors.field.invalidCredentials' } }));
+      const retrySeconds = getRetryAfterSeconds(err);
+      if (getErrorStatus(err) === 429 && retrySeconds !== undefined) {
+        setRetryAfterSeconds(retrySeconds);
+      } else {
+        setError(translateError(err, 'login.failed', { byStatus: { 401: 'errors.field.invalidCredentials' } }));
+      }
     } finally {
       setIsLoading(false);
     }
   };
+
+  const alertMessage =
+    retryAfterSeconds !== null && retryAfterSeconds > 0
+      ? t('login.rateLimited', { time: formatRetryTime(retryAfterSeconds) })
+      : error;
 
   return (
     <div className="container py-5">
@@ -58,9 +94,9 @@ export const LoginPage: React.FC = () => {
             <div className="card-body p-4">
               <h2 className="card-title text-center mb-4">{t('login.title')}</h2>
 
-              {error && (
+              {alertMessage && (
                 <div className="alert alert-danger" role="alert">
-                  {error}
+                  {alertMessage}
                 </div>
               )}
 

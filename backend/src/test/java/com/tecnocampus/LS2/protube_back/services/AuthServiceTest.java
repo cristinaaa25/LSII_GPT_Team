@@ -7,6 +7,7 @@ import com.tecnocampus.LS2.protube_back.dto.RegisterRequestDto;
 import com.tecnocampus.LS2.protube_back.dto.UserDto;
 import com.tecnocampus.LS2.protube_back.exception.ConflictException;
 import com.tecnocampus.LS2.protube_back.exception.InvalidRequestException;
+import com.tecnocampus.LS2.protube_back.exception.TooManyLoginAttemptsException;
 import com.tecnocampus.LS2.protube_back.repository.UserRepository;
 import com.tecnocampus.LS2.protube_back.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,11 +37,14 @@ class AuthServiceTest {
     @Mock
     JwtService jwtService;
 
+    @Mock
+    LoginRateLimiter loginRateLimiter;
+
     AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, passwordEncoder, jwtService);
+        authService = new AuthService(userRepository, passwordEncoder, jwtService, loginRateLimiter);
     }
 
     @Test
@@ -146,10 +150,13 @@ class AuthServiceTest {
         when(passwordEncoder.matches("password123", "hashedPassword")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("jwt-token-123");
 
-        AuthResponseDto response = authService.login(request);
+        AuthResponseDto response = authService.login(request, "10.0.0.1");
 
         assertThat(response.token()).isEqualTo("jwt-token-123");
         assertThat(response.user().username()).isEqualTo("alice");
+        verify(loginRateLimiter).checkAllowed("alice@example.com", "10.0.0.1");
+        verify(loginRateLimiter).reset("alice@example.com", "10.0.0.1");
+        verify(loginRateLimiter, never()).recordFailure(any(), any());
     }
 
     @Test
@@ -163,22 +170,26 @@ class AuthServiceTest {
         when(passwordEncoder.matches("password123", "hashedPassword")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("jwt-token-123");
 
-        AuthResponseDto response = authService.login(request);
+        AuthResponseDto response = authService.login(request, "10.0.0.1");
 
         assertThat(response.token()).isEqualTo("jwt-token-123");
         assertThat(response.user().email()).isEqualTo("alice@example.com");
+        verify(loginRateLimiter).checkAllowed("alice", "10.0.0.1");
+        verify(loginRateLimiter).reset("alice", "10.0.0.1");
     }
 
     @Test
     void loginThrowsWhenInvalidRequest() {
-        assertThatThrownBy(() -> authService.login(null))
+        assertThatThrownBy(() -> authService.login(null, "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class);
 
-        assertThatThrownBy(() -> authService.login(new LoginRequestDto("", "password")))
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto("", "password"), "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class);
 
-        assertThatThrownBy(() -> authService.login(new LoginRequestDto("alice@example.com", "")))
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto("alice@example.com", ""), "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class);
+
+        verifyNoInteractions(loginRateLimiter);
     }
 
     @Test
@@ -187,9 +198,11 @@ class AuthServiceTest {
         when(userRepository.findByEmail("bob@example.com")).thenReturn(Optional.empty());
         when(userRepository.findByUsername("bob@example.com")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(request, "10.0.0.1"))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("Invalid credentials");
+
+        verify(loginRateLimiter).recordFailure("bob@example.com", "10.0.0.1");
     }
 
     @Test
@@ -200,9 +213,12 @@ class AuthServiceTest {
         when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrongPassword", "hashedPassword")).thenReturn(false);
 
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(request, "10.0.0.1"))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("Invalid credentials");
+
+        verify(loginRateLimiter).recordFailure("alice@example.com", "10.0.0.1");
+        verify(loginRateLimiter, never()).reset(any(), any());
     }
 
     @Test
@@ -213,10 +229,24 @@ class AuthServiceTest {
 
         when(userRepository.findByEmail("googler@gmail.com")).thenReturn(Optional.of(user));
 
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(request, "10.0.0.1"))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("Invalid credentials");
+        verify(loginRateLimiter).recordFailure("googler@gmail.com", "10.0.0.1");
         verifyNoInteractions(passwordEncoder, jwtService);
+    }
+
+    @Test
+    void loginRejectsBlockedClientWithoutCheckingDatabase() {
+        LoginRequestDto request = new LoginRequestDto("alice@example.com", "password123");
+        doThrow(new TooManyLoginAttemptsException(600))
+                .when(loginRateLimiter).checkAllowed("alice@example.com", "10.0.0.1");
+
+        assertThatThrownBy(() -> authService.login(request, "10.0.0.1"))
+                .isInstanceOf(TooManyLoginAttemptsException.class);
+
+        verifyNoInteractions(userRepository, passwordEncoder, jwtService);
+        verify(loginRateLimiter, never()).recordFailure(any(), any());
     }
 
     @Test
