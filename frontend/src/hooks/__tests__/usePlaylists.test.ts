@@ -76,6 +76,6 @@ describe('usePlaylists', () => {
 
     const { result } = renderHook(() => usePlaylists());
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.error).toBe('Network down');
+    expect(result.current.error).toBe('Failed to load playlists');
   });
 });

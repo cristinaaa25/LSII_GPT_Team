@@ -68,7 +68,7 @@ describe('useVideoDetail', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(result.current.error).toBe('Server crashed');
+    expect(result.current.error).toBe('Failed to load video');
     expect(result.current.notFound).toBe(false);
   });
 

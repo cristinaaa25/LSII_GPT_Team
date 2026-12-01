@@ -1,8 +1,10 @@
 import React, { useContext, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useComments } from '../hooks/useComments';
-import { formatDate } from '../utils/format';
+import { translateError } from '../i18n/errors';
+import { formatDate, formatNumber } from '../utils/format';
 import Skeleton from './Skeleton';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
@@ -14,6 +16,7 @@ export interface CommentSectionProps {
 }
 
 export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initialCommentCount }) => {
+  const { t } = useTranslation();
   const authContext = useContext(AuthContext);
   const isAuthenticated = authContext?.isAuthenticated ?? false;
   const currentUsername = authContext?.user?.username;
@@ -60,7 +63,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       await addComment(newCommentText.trim());
       setNewCommentText('');
     } catch (err: unknown) {
-      setSubmitError(err instanceof Error ? err.message : 'Failed to post comment');
+      setSubmitError(translateError(err, 'comments.errors.post'));
     } finally {
       setSubmitting(false);
     }
@@ -77,7 +80,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       setReplyText('');
       setReplyingToId(null);
     } catch (err: unknown) {
-      setReplyError(err instanceof Error ? err.message : 'Failed to post reply');
+      setReplyError(translateError(err, 'comments.errors.reply'));
     } finally {
       setReplySubmitting(false);
     }
@@ -116,7 +119,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       setEditingId(null);
       setEditText('');
     } catch (err: unknown) {
-      setEditError(err instanceof Error ? err.message : 'Failed to update comment');
+      setEditError(translateError(err, 'comments.errors.update', { byStatus: { 403: 'comments.errors.forbidden' } }));
     } finally {
       setEditSubmitting(false);
     }
@@ -142,7 +145,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       await deleteComment(deletingCommentId);
       setDeletingCommentId(null);
     } catch (err: unknown) {
-      setDeleteError(err instanceof Error ? err.message : 'Failed to delete comment');
+      setDeleteError(translateError(err, 'comments.errors.delete', { byStatus: { 403: 'comments.errors.forbidden' } }));
     } finally {
       setDeleteSubmitting(false);
     }
@@ -156,43 +159,47 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
   );
 
   return (
-    <section className="mt-4 pt-3 border-top" aria-label="Comments">
+    <section className="mt-4 pt-3 border-top" aria-label={t('comments.section')}>
       <div className="d-flex align-items-center justify-content-between mb-3">
-        <h2 className="h5 mb-0">Comments ({displayCount})</h2>
+        <h2 className="h5 mb-0">{t('comments.heading', { value: formatNumber(displayCount) })}</h2>
       </div>
 
       {isAuthenticated ? (
-        <form onSubmit={handleSubmitComment} className="mb-4" aria-label="Add comment form">
+        <form onSubmit={handleSubmitComment} className="mb-4" aria-label={t('comments.addForm')}>
           <div className="mb-2">
             <textarea
               className="form-control"
               rows={3}
-              placeholder="Add a comment..."
+              placeholder={t('comments.placeholder')}
               value={newCommentText}
               maxLength={2000}
               onChange={(e) => setNewCommentText(e.target.value)}
               disabled={submitting}
-              aria-label="Add a comment"
+              aria-label={t('comments.addLabel')}
             />
           </div>
           {submitError && <div className="alert alert-danger py-2 small">{submitError}</div>}
           <div className="d-flex justify-content-end">
             <button type="submit" className="btn btn-primary" disabled={submitting || !newCommentText.trim()}>
-              {submitting ? 'Posting...' : 'Comment'}
+              {submitting ? t('comments.posting') : t('comments.submit')}
             </button>
           </div>
         </form>
       ) : (
-        <div className="alert alert-secondary py-3 mb-4 text-center" role="region" aria-label="Log in prompt">
-          <span>Please </span>
+        <div
+          className="alert alert-secondary py-3 mb-4 text-center"
+          role="region"
+          aria-label={t('comments.loginPrompt')}
+        >
+          <span>{t('comments.please')}</span>
           <Link to="/login" className="alert-link fw-semibold">
-            log in to comment
+            {t('comments.loginToComment')}
           </Link>
           <span>.</span>
         </div>
       )}
 
-      {loading && comments.length === 0 && <Skeleton label="Loading comments" variant="comments" count={3} />}
+      {loading && comments.length === 0 && <Skeleton label={t('comments.loading')} variant="comments" count={3} />}
 
       {error && (
         <div className="alert alert-danger py-2" role="alert">
@@ -200,9 +207,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
         </div>
       )}
 
-      {!loading && comments.length === 0 && (
-        <EmptyState message="No comments yet. Be the first to comment!" illustration="comments" />
-      )}
+      {!loading && comments.length === 0 && <EmptyState message={t('comments.empty')} illustration="comments" />}
 
       <div className="comments-list">
         {comments.map((comment) => {
@@ -211,7 +216,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
             <article
               key={comment.id}
               className="card p-3 mb-3 border-secondary-subtle"
-              aria-label={`Comment by ${comment.author}`}
+              aria-label={t('comments.commentBy', { author: comment.author })}
             >
               <header className="d-flex align-items-center gap-2 mb-2">
                 <Avatar name={comment.author} size={32} alt="" />
@@ -220,7 +225,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
               </header>
 
               {editingId === comment.id ? (
-                <form onSubmit={(e) => handleEditSubmit(e, comment.id)} className="mb-2" aria-label="Edit comment form">
+                <form
+                  onSubmit={(e) => handleEditSubmit(e, comment.id)}
+                  className="mb-2"
+                  aria-label={t('comments.editForm')}
+                >
                   <div className="mb-2">
                     <textarea
                       className="form-control form-control-sm"
@@ -229,7 +238,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                       maxLength={2000}
                       onChange={(e) => setEditText(e.target.value)}
                       disabled={editSubmitting}
-                      aria-label="Edit comment"
+                      aria-label={t('comments.editLabel')}
                     />
                   </div>
                   {editError && <div className="alert alert-danger py-1 small">{editError}</div>}
@@ -240,14 +249,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                       onClick={handleCancelEdit}
                       disabled={editSubmitting}
                     >
-                      Cancel
+                      {t('comments.cancel')}
                     </button>
                     <button
                       type="submit"
                       className="btn btn-primary btn-sm"
                       disabled={editSubmitting || !editText.trim()}
                     >
-                      {editSubmitting ? 'Saving...' : 'Save'}
+                      {editSubmitting ? t('comments.saving') : t('comments.save')}
                     </button>
                   </div>
                 </form>
@@ -264,7 +273,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                     className={`btn btn-sm ${comment.likedByMe ? 'btn-tint' : 'btn-ghost'}`}
                     onClick={() => handleLike(comment.id)}
                     disabled={!isAuthenticated}
-                    aria-label={`Like comment by ${comment.author}`}
+                    aria-label={t('comments.likeComment', { author: comment.author })}
                   >
                     <Icon name="thumbs-up" filled={comment.likedByMe} />
                     <span>{comment.likeCount}</span>
@@ -280,10 +289,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                         setReplyError(null);
                         setEditingId(null);
                       }}
-                      aria-label={`Reply to comment by ${comment.author}`}
+                      aria-label={t('comments.replyTo', { author: comment.author })}
                     >
                       <Icon name="reply" />
-                      Reply
+                      {t('comments.reply')}
                     </button>
                   )}
 
@@ -293,19 +302,19 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                         type="button"
                         className="btn btn-sm btn-ghost"
                         onClick={() => handleStartEdit(comment.id, comment.text)}
-                        aria-label={`Edit comment by ${comment.author}`}
+                        aria-label={t('comments.editCommentBy', { author: comment.author })}
                       >
                         <Icon name="pencil" />
-                        Edit
+                        {t('comments.edit')}
                       </button>
                       <button
                         type="button"
                         className="btn btn-sm btn-ghost-danger"
                         onClick={() => handlePromptDelete(comment.id)}
-                        aria-label={`Delete comment by ${comment.author}`}
+                        aria-label={t('comments.deleteCommentBy', { author: comment.author })}
                       >
                         <Icon name="trash" />
-                        Delete
+                        {t('comments.delete')}
                       </button>
                     </>
                   )}
@@ -316,18 +325,18 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                 <form
                   onSubmit={(e) => handleReplySubmit(e, comment.id)}
                   className="ms-3 mt-2 mb-3"
-                  aria-label="Reply form"
+                  aria-label={t('comments.replyForm')}
                 >
                   <div className="mb-2">
                     <textarea
                       className="form-control form-control-sm"
                       rows={2}
-                      placeholder="Write a reply..."
+                      placeholder={t('comments.replyPlaceholder')}
                       value={replyText}
                       maxLength={2000}
                       onChange={(e) => setReplyText(e.target.value)}
                       disabled={replySubmitting}
-                      aria-label="Write a reply"
+                      aria-label={t('comments.replyLabel')}
                     />
                   </div>
                   {replyError && <div className="alert alert-danger py-1 small">{replyError}</div>}
@@ -341,28 +350,28 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                       }}
                       disabled={replySubmitting}
                     >
-                      Cancel
+                      {t('comments.cancel')}
                     </button>
                     <button
                       type="submit"
                       className="btn btn-primary btn-sm"
                       disabled={replySubmitting || !replyText.trim()}
                     >
-                      {replySubmitting ? 'Replying...' : 'Reply'}
+                      {replySubmitting ? t('comments.replying') : t('comments.reply')}
                     </button>
                   </div>
                 </form>
               )}
 
               {comment.replies && comment.replies.length > 0 && (
-                <div className="ms-4 ps-3 border-start mt-2" aria-label="Replies">
+                <div className="ms-4 ps-3 border-start mt-2" aria-label={t('comments.replies')}>
                   {comment.replies.map((reply) => {
                     const isReplyAuthor = isAuthenticated && currentUsername === reply.author;
                     return (
                       <div
                         key={reply.id}
                         className="py-2 border-bottom border-light-subtle last-no-border"
-                        aria-label={`Reply by ${reply.author}`}
+                        aria-label={t('comments.replyBy', { author: reply.author })}
                       >
                         <div className="d-flex align-items-center gap-2 mb-1">
                           <Avatar name={reply.author} size={24} alt="" />
@@ -374,7 +383,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                           <form
                             onSubmit={(e) => handleEditSubmit(e, reply.id)}
                             className="mb-2"
-                            aria-label="Edit reply form"
+                            aria-label={t('comments.editReplyForm')}
                           >
                             <div className="mb-2">
                               <textarea
@@ -384,7 +393,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                                 maxLength={2000}
                                 onChange={(e) => setEditText(e.target.value)}
                                 disabled={editSubmitting}
-                                aria-label="Edit reply"
+                                aria-label={t('comments.editReplyLabel')}
                               />
                             </div>
                             {editError && <div className="alert alert-danger py-1 small">{editError}</div>}
@@ -395,14 +404,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                                 onClick={handleCancelEdit}
                                 disabled={editSubmitting}
                               >
-                                Cancel
+                                {t('comments.cancel')}
                               </button>
                               <button
                                 type="submit"
                                 className="btn btn-primary btn-sm"
                                 disabled={editSubmitting || !editText.trim()}
                               >
-                                {editSubmitting ? 'Saving...' : 'Save'}
+                                {editSubmitting ? t('comments.saving') : t('comments.save')}
                               </button>
                             </div>
                           </form>
@@ -419,7 +428,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                               className={`btn btn-sm ${reply.likedByMe ? 'btn-tint' : 'btn-ghost'}`}
                               onClick={() => handleLike(reply.id)}
                               disabled={!isAuthenticated}
-                              aria-label={`Like reply by ${reply.author}`}
+                              aria-label={t('comments.likeReply', { author: reply.author })}
                             >
                               <Icon name="thumbs-up" filled={reply.likedByMe} />
                               <span>{reply.likeCount}</span>
@@ -430,19 +439,19 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                                   type="button"
                                   className="btn btn-sm btn-ghost"
                                   onClick={() => handleStartEdit(reply.id, reply.text)}
-                                  aria-label={`Edit reply by ${reply.author}`}
+                                  aria-label={t('comments.editReplyBy', { author: reply.author })}
                                 >
                                   <Icon name="pencil" />
-                                  Edit
+                                  {t('comments.edit')}
                                 </button>
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-ghost-danger"
                                   onClick={() => handlePromptDelete(reply.id)}
-                                  aria-label={`Delete reply by ${reply.author}`}
+                                  aria-label={t('comments.deleteReplyBy', { author: reply.author })}
                                 >
                                   <Icon name="trash" />
-                                  Delete
+                                  {t('comments.delete')}
                                 </button>
                               </>
                             )}
@@ -461,7 +470,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       {hasMore && (
         <div className="text-center mt-3">
           <button type="button" className="btn btn-soft" onClick={loadMore} disabled={loading}>
-            {loading ? 'Loading...' : 'Load more comments'}
+            {loading ? t('comments.loadingMore') : t('comments.loadMore')}
           </button>
         </div>
       )}
@@ -479,12 +488,12 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
               <div className="modal-content">
                 <div className="modal-header">
                   <h2 className="modal-title h5" id="delete-comment-modal-title">
-                    Delete Comment
+                    {t('comments.deleteTitle')}
                   </h2>
                   <button
                     type="button"
                     className="btn-close"
-                    aria-label="Close"
+                    aria-label={t('comments.close')}
                     disabled={deleteSubmitting}
                     onClick={handleCancelDelete}
                   />
@@ -495,7 +504,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                       {deleteError}
                     </div>
                   )}
-                  <p className="mb-0">Are you sure you want to delete this comment? This action cannot be undone.</p>
+                  <p className="mb-0">{t('comments.deleteConfirm')}</p>
                 </div>
                 <div className="modal-footer">
                   <button
@@ -504,7 +513,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                     disabled={deleteSubmitting}
                     onClick={handleCancelDelete}
                   >
-                    Cancel
+                    {t('comments.cancel')}
                   </button>
                   <button
                     type="button"
@@ -512,7 +521,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
                     disabled={deleteSubmitting}
                     onClick={handleConfirmDelete}
                   >
-                    {deleteSubmitting ? 'Deleting...' : 'Delete'}
+                    {deleteSubmitting ? t('comments.deleting') : t('comments.delete')}
                   </button>
                 </div>
               </div>

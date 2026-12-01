@@ -156,7 +156,7 @@ describe('ProfilePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    expect(await screen.findByText('Server error updating')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to update profile')).toBeInTheDocument();
   });
 
   it('validates avatar file format and size', () => {
@@ -214,7 +214,7 @@ describe('ProfilePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Upload Avatar' }));
 
-    expect(await screen.findByText('Failed to upload')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to upload avatar')).toBeInTheDocument();
   });
 
   it('returns null when user is not present in context', () => {

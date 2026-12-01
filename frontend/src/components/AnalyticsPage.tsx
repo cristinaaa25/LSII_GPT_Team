@@ -1,18 +1,21 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAnalytics } from '../hooks/useAnalytics';
 import ViewsOverTimeChart from './ViewsOverTimeChart';
 import SortableVideoTable from './SortableVideoTable';
 import Skeleton from './Skeleton';
 import Icon from './Icon';
+import { formatNumber } from '../utils/format';
 
 export const AnalyticsPage: React.FC = () => {
+  const { t } = useTranslation();
   const { analytics, loading, error, refresh } = useAnalytics();
 
   if (loading) {
     return (
       <div data-testid="analytics-loading">
-        <Skeleton label="Loading analytics..." variant="block" count={6} />
+        <Skeleton label={t('analytics.loading')} variant="block" count={6} />
       </div>
     );
   }
@@ -22,7 +25,7 @@ export const AnalyticsPage: React.FC = () => {
       <div className="alert alert-danger my-4 d-flex justify-content-between align-items-center gap-2" role="alert">
         <span>{error}</span>
         <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => refresh()}>
-          Retry
+          {t('analytics.retry')}
         </button>
       </div>
     );
@@ -38,14 +41,13 @@ export const AnalyticsPage: React.FC = () => {
           <rect className="pt-ill-primary" x="88" y="40" width="16" height="48" rx="4" opacity="0.6" />
           <circle className="pt-ill-accent" cx="120" cy="38" r="7" />
         </svg>
-        <h2 className="h4 fw-bold">No video analytics yet</h2>
+        <h2 className="h4 fw-bold">{t('analytics.emptyTitle')}</h2>
         <p className="text-muted mb-4" style={{ maxWidth: '480px', margin: '0 auto' }}>
-          You have not uploaded any videos yet. Once you publish videos, your views, likes, comments, and daily trends
-          will appear here.
+          {t('analytics.emptyText')}
         </p>
         <Link to="/upload" className="btn btn-primary">
           <Icon name="upload" />
-          Upload your first video
+          {t('analytics.uploadFirst')}
         </Link>
       </div>
     );
@@ -57,12 +59,12 @@ export const AnalyticsPage: React.FC = () => {
     <div className="py-3" data-testid="analytics-page">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-          <h1 className="h3 fw-bold mb-1">Channel Analytics</h1>
-          <p className="text-muted mb-0">Overview of your channel performance and video statistics</p>
+          <h1 className="h3 fw-bold mb-1">{t('analytics.title')}</h1>
+          <p className="text-muted mb-0">{t('analytics.subtitle')}</p>
         </div>
         <Link to="/upload" className="btn btn-primary">
           <Icon name="upload" />
-          Upload Video
+          {t('analytics.upload')}
         </Link>
       </div>
 
@@ -71,30 +73,30 @@ export const AnalyticsPage: React.FC = () => {
         {[
           {
             id: 'kpi-total-videos',
-            label: 'Total Videos',
+            label: t('analytics.kpi.videos'),
             value: totals.videos,
-            hint: 'Published videos',
+            hint: t('analytics.kpi.videosHint'),
             color: 'var(--pt-primary)',
           },
           {
             id: 'kpi-total-views',
-            label: 'Total Views',
+            label: t('analytics.kpi.views'),
             value: totals.views,
-            hint: 'All-time views',
+            hint: t('analytics.kpi.viewsHint'),
             color: '#2fb37a',
           },
           {
             id: 'kpi-total-likes',
-            label: 'Total Likes',
+            label: t('analytics.kpi.likes'),
             value: totals.likes,
-            hint: 'Across all videos',
+            hint: t('analytics.kpi.likesHint'),
             color: 'var(--pt-accent)',
           },
           {
             id: 'kpi-total-comments',
-            label: 'Total Comments',
+            label: t('analytics.kpi.comments'),
             value: totals.comments,
-            hint: 'Audience engagement',
+            hint: t('analytics.kpi.commentsHint'),
             color: '#3ba7d9',
           },
         ].map((kpi) => (
@@ -103,7 +105,7 @@ export const AnalyticsPage: React.FC = () => {
               <div className="card-body">
                 <span className="text-body-secondary text-uppercase small fw-semibold">{kpi.label}</span>
                 <p className="display-6 fw-bold my-2" data-testid={kpi.id}>
-                  {kpi.value.toLocaleString()}
+                  {formatNumber(kpi.value)}
                 </p>
                 <span className="small text-body-secondary">{kpi.hint}</span>
               </div>
@@ -117,10 +119,8 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* Per-Video Table */}
       <div className="mb-2 d-flex justify-content-between align-items-center">
-        <h2 className="h5 fw-bold mb-0">Video Performance</h2>
-        <span className="text-muted small">
-          {videos.length} {videos.length === 1 ? 'video' : 'videos'}
-        </span>
+        <h2 className="h5 fw-bold mb-0">{t('analytics.performance')}</h2>
+        <span className="text-muted small">{t('analytics.videoCount', { count: videos.length })}</span>
       </div>
       <SortableVideoTable videos={videos} />
     </div>

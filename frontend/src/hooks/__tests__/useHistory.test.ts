@@ -95,7 +95,7 @@ describe('useHistory', () => {
     await act(async () => {
       await result.current.loadMore();
     });
-    expect(result.current.loadMoreError).toBe('Timeout');
+    expect(result.current.loadMoreError).toBe('Failed to load more history');
     expect(result.current.videos.map((v) => v.id)).toEqual([2, 1]);
   });
 
@@ -111,7 +111,7 @@ describe('useHistory', () => {
       cleared = await result.current.clearHistory();
     });
     expect(cleared).toBe(false);
-    expect(result.current.clearError).toBe('Clear failed');
+    expect(result.current.clearError).toBe('Failed to clear watch history');
     expect(result.current.videos).toHaveLength(2);
 
     await act(async () => {
@@ -131,7 +131,7 @@ describe('useHistory', () => {
 
     const { result } = renderHook(() => useHistory());
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.error).toBe('Server down');
+    expect(result.current.error).toBe('Failed to load watch history');
 
     await act(async () => {
       await result.current.refresh();

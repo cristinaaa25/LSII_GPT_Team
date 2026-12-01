@@ -1,7 +1,9 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { extractErrorMessage, playlistService } from '../services/playlistService';
+import { translateError } from '../i18n/errors';
+import { playlistService } from '../services/playlistService';
 import type { PlaylistSummary } from '../types/playlist';
 import Icon from './Icon';
 
@@ -14,6 +16,7 @@ interface Props {
  * video membership across their private playlists ("Watch later" first) or create a new list.
  */
 export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
+  const { t } = useTranslation();
   const currentUser = useContext(AuthContext)?.user ?? null;
   const location = useLocation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -73,7 +76,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
       const data = await playlistService.getMyPlaylists(requestedFor);
       if (videoIdRef.current === requestedFor) setPlaylists(Array.isArray(data) ? data : []);
     } catch (err) {
-      if (videoIdRef.current === requestedFor) setLoadError(extractErrorMessage(err, 'Failed to load playlists'));
+      if (videoIdRef.current === requestedFor) setLoadError(translateError(err, 'errors.load.playlists'));
     } finally {
       if (videoIdRef.current === requestedFor) {
         setLoading(false);
@@ -94,7 +97,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
     return (
       <Link to="/login" state={{ from: location }} className="btn btn-soft">
         <Icon name="bookmark" />
-        Save
+        {t('savePlaylist.save')}
       </Link>
     );
   }
@@ -117,7 +120,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
         : await playlistService.addVideo(playlist.id, videoId);
       setPlaylists((prev) => prev.map((pl) => (pl.id === playlist.id ? updated : pl)));
     } catch (err) {
-      setActionError(extractErrorMessage(err, 'Failed to update playlist'));
+      setActionError(translateError(err, 'savePlaylist.errors.update'));
     } finally {
       setTogglingIds((prev) => {
         const next = new Set(prev);
@@ -131,7 +134,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
     event.preventDefault();
     const trimmed = newName.trim();
     if (!trimmed) {
-      setActionError('Playlist name is required');
+      setActionError(t('playlists.nameRequired'));
       return;
     }
     setCreating(true);
@@ -143,7 +146,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
       setNewName('');
       setShowNewForm(false);
     } catch (err) {
-      setActionError(extractErrorMessage(err, 'Failed to create playlist'));
+      setActionError(translateError(err, 'playlists.errors.create'));
     } finally {
       setCreating(false);
     }
@@ -157,10 +160,10 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
         aria-expanded={open}
         aria-haspopup="true"
         onClick={handleToggleOpen}
-        title={saved ? 'Saved in a playlist' : 'Save to a playlist'}
+        title={saved ? t('savePlaylist.savedTitle') : t('savePlaylist.saveTitle')}
       >
         <Icon name="bookmark" filled={saved} />
-        {saved ? 'Saved' : 'Save'}
+        {saved ? t('savePlaylist.saved') : t('savePlaylist.save')}
       </button>
 
       {open && (
@@ -168,14 +171,14 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
           className="dropdown-menu show position-absolute end-0 mt-2 p-3 shadow pt-popover"
           style={{ minWidth: '280px', zIndex: 1050 }}
           role="dialog"
-          aria-label="Save video to playlist"
+          aria-label={t('savePlaylist.dialog')}
         >
           <div className="d-flex justify-content-between align-items-center mb-2">
-            <span className="fw-semibold small">Save to...</span>
+            <span className="fw-semibold small">{t('savePlaylist.saveTo')}</span>
             <button
               type="button"
               className="btn-close btn-sm"
-              aria-label="Close save menu"
+              aria-label={t('savePlaylist.close')}
               onClick={() => setOpen(false)}
             />
           </div>
@@ -183,14 +186,14 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
           {loading ? (
             <div className="d-flex align-items-center gap-2 py-2 text-body-secondary small" role="status">
               <div className="spinner-border spinner-border-sm text-primary" aria-hidden="true" />
-              <span>Loading playlists...</span>
+              <span>{t('savePlaylist.loading')}</span>
             </div>
           ) : loadError ? (
             <div className="alert alert-danger py-2 px-2 small mb-2" role="alert">
               <div>{loadError}</div>
               <button type="button" className="btn btn-soft-danger btn-sm mt-2" onClick={() => void fetchPlaylists()}>
                 <Icon name="refresh" />
-                Try again
+                {t('savePlaylist.tryAgain')}
               </button>
             </div>
           ) : (
@@ -209,7 +212,9 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
                     className="form-check-label d-flex justify-content-between align-items-center w-100 small"
                     htmlFor={`save-playlist-${playlist.id}`}
                   >
-                    <span className="text-truncate me-2">{playlist.name}</span>
+                    <span className="text-truncate me-2">
+                      {playlist.watchLater ? t('playlists.watchLater') : playlist.name}
+                    </span>
                     <span className="text-body-secondary">{playlist.videoCount}</span>
                   </label>
                 </div>
@@ -231,8 +236,8 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
                 <input
                   type="text"
                   className="form-control form-control-sm"
-                  placeholder="Playlist name"
-                  aria-label="New playlist name"
+                  placeholder={t('savePlaylist.namePlaceholder')}
+                  aria-label={t('savePlaylist.newName')}
                   maxLength={100}
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
@@ -241,7 +246,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
                 />
                 <button type="submit" className="btn btn-primary btn-sm" disabled={creating}>
                   <Icon name="plus" />
-                  {creating ? 'Creating...' : 'Create'}
+                  {creating ? t('savePlaylist.creating') : t('savePlaylist.create')}
                 </button>
               </div>
               <button
@@ -254,7 +259,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
                   setActionError(null);
                 }}
               >
-                Cancel
+                {t('savePlaylist.cancel')}
               </button>
             </form>
           ) : (
@@ -267,7 +272,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
               }}
             >
               <Icon name="plus" />
-              New list
+              {t('savePlaylist.newList')}
             </button>
           )}
         </div>

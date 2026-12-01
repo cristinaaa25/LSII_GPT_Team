@@ -152,7 +152,7 @@ describe('Preview Utilities Test Suite', () => {
       expect(resolvedCdnResult).toBe('http://cdn.test/media/sample.mp4');
     });
 
-    it('falls back safely to default ID pattern format when both videoUrl and thumbnail properties are absent', () => {
+    it('returns null when both videoUrl and thumbnail properties are absent', () => {
       const sampleSummaryWithoutMediaAssets = {
         id: 7,
         title: 'Test Video Title Zeta',
@@ -163,7 +163,7 @@ describe('Preview Utilities Test Suite', () => {
       };
 
       const fallbackResult = resolvePreviewSrc(sampleSummaryWithoutMediaAssets);
-      expect(fallbackResult).toBe('development/7.mp4');
+      expect(fallbackResult).toBeNull();
     });
   });
 

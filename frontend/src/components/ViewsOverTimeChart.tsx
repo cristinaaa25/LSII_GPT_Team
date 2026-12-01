@@ -1,4 +1,5 @@
 import React, { useContext } from 'react';
+import { useTranslation } from 'react-i18next';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { DailyViews } from '../types/analytics';
 import { formatChartDate } from '../utils/format';
@@ -31,11 +32,12 @@ interface Props {
 }
 
 export const ViewsOverTimeChart: React.FC<Props> = ({ data }) => {
+  const { t } = useTranslation();
   const colors = CHART_COLORS[useContext(ThemeContext)?.theme ?? 'light'];
   return (
     <div className="card shadow-sm mb-4">
       <div className="card-body">
-        <h2 className="card-title h5 mb-3">Views Over Time (Last 30 Days)</h2>
+        <h2 className="card-title h5 mb-3">{t('analytics.chart.title')}</h2>
         <div style={{ width: '100%', height: 320 }} data-testid="views-chart-container">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
@@ -49,7 +51,7 @@ export const ViewsOverTimeChart: React.FC<Props> = ({ data }) => {
               <Line
                 type="monotone"
                 dataKey="views"
-                name="Total Views"
+                name={t('analytics.chart.total')}
                 stroke={colors.total}
                 strokeWidth={2}
                 dot={{ r: 2 }}
@@ -58,7 +60,7 @@ export const ViewsOverTimeChart: React.FC<Props> = ({ data }) => {
               <Line
                 type="monotone"
                 dataKey="authenticatedViews"
-                name="Authenticated"
+                name={t('analytics.chart.authenticated')}
                 stroke={colors.authenticated}
                 strokeWidth={1.5}
                 dot={{ r: 2 }}
@@ -66,7 +68,7 @@ export const ViewsOverTimeChart: React.FC<Props> = ({ data }) => {
               <Line
                 type="monotone"
                 dataKey="anonymousViews"
-                name="Anonymous"
+                name={t('analytics.chart.anonymous')}
                 stroke={colors.anonymous}
                 strokeWidth={1.5}
                 dot={{ r: 2 }}

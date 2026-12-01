@@ -163,7 +163,7 @@ describe('CommentSection', () => {
       fireEvent.click(submitBtn);
     });
 
-    expect(await screen.findByText('Network failure')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to post comment')).toBeInTheDocument();
   });
 
   it('authenticated user can reply to a comment', async () => {
@@ -242,7 +242,7 @@ describe('CommentSection', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
     });
 
-    expect(await screen.findByText('Server error replying')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to post reply')).toBeInTheDocument();
   });
 
   it('cancelling reply closes the reply form', async () => {
@@ -311,7 +311,7 @@ describe('CommentSection', () => {
 
     renderWithAuth(<CommentSection videoId={42} />, false);
 
-    expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to load comments')).toBeInTheDocument();
   });
 
   it('loads more comments when "Load more comments" is clicked', async () => {
@@ -475,7 +475,7 @@ describe('CommentSection', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       });
 
-      expect(await screen.findByText('Update failed on server')).toBeInTheDocument();
+      expect(await screen.findByText('Failed to update comment')).toBeInTheDocument();
     });
 
     it('edits reply inline and saves changes', async () => {
@@ -589,7 +589,7 @@ describe('CommentSection', () => {
         fireEvent.click(confirmDeleteBtn);
       });
 
-      expect(await screen.findByText('Cannot delete comment')).toBeInTheDocument();
+      expect(await screen.findByText('Failed to delete comment')).toBeInTheDocument();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
   });

@@ -679,6 +679,18 @@ textarea.form-control {
   white-space: nowrap;
 }
 
+/* Language selector: a compact pill like the other header controls (Bootstrap's .form-select is full width) */
+.pt-language-select {
+  width: auto;
+  flex: 0 0 auto;
+  height: var(--pt-control-h);
+  padding-block: 0;
+  padding-inline-start: var(--pt-control-px);
+  border-radius: var(--pt-radius-pill);
+  font-size: var(--pt-control-font);
+  font-weight: 600;
+}
+
 /* Square icon buttons (theme toggle, hamburger): round, same height as the rest */
 .pt-icon-btn {
   display: inline-flex;
@@ -934,13 +946,26 @@ textarea.form-control {
   border-radius: var(--pt-radius);
 }
 
-.pt-related-thumb-link {
+/* Thumbnail fills the left side of the card edge to edge (the card's overflow: hidden rounds its corners) */
+.pt-related-thumb {
+  display: block;
   width: 9.5rem;
+  min-height: calc(9.5rem * 9 / 16);
+  align-self: stretch;
+}
+
+.pt-related-thumb-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 @media (max-width: 400px) {
-  .pt-related-thumb-link {
+  .pt-related-thumb {
     width: 8rem;
+    min-height: calc(8rem * 9 / 16);
   }
 }
 

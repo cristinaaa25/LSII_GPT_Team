@@ -40,7 +40,7 @@ describe('useCategories', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.categories).toEqual([]);
-    expect(result.current.error).toBe('Network error');
+    expect(result.current.error).toBe('Failed to load categories');
   });
 
   it('allows refreshing categories', async () => {

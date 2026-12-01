@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import axios from 'axios';
 import type { VideoDetail } from '../types/video';
 import { getEnv } from '../utils/Env';
@@ -90,7 +91,7 @@ export function useVideoDetail(id: string | undefined): UseVideoDetailReturn {
         if (status === 404) {
           setNotFound(true);
         } else {
-          setError(err instanceof Error ? err.message : 'Failed to load video');
+          setError(translateError(err, 'errors.load.video'));
         }
         setLoading(false);
       });

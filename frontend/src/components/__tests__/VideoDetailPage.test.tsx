@@ -403,7 +403,7 @@ describe('VideoDetailPage', () => {
         fireEvent.click(button);
       });
 
-      expect(screen.getByRole('alert')).toHaveTextContent('Could not update the subscription: Server down');
+      expect(screen.getByRole('alert')).toHaveTextContent('Failed to update subscription');
       expect(screen.getByText('4 subscribers')).toBeInTheDocument();
     });
   });
@@ -532,7 +532,7 @@ describe('VideoDetailPage', () => {
 
       const errorAlert = screen.getByRole('alert');
       expect(errorAlert).toBeInTheDocument();
-      expect(errorAlert).toHaveTextContent('Network connection failed');
+      expect(errorAlert).toHaveTextContent('Failed to update like');
     });
 
     it('rolls back like count and button state on unlike error and displays error message', async () => {
@@ -553,7 +553,7 @@ describe('VideoDetailPage', () => {
 
       const errorAlert = screen.getByRole('alert');
       expect(errorAlert).toBeInTheDocument();
-      expect(errorAlert).toHaveTextContent('Server error');
+      expect(errorAlert).toHaveTextContent('Failed to update like');
     });
 
     it('never displays a negative like count when decrementing at 0 likes', async () => {
@@ -713,7 +713,7 @@ describe('VideoDetailPage', () => {
 
       const errorAlert = screen.getByRole('alert');
       expect(errorAlert).toBeInTheDocument();
-      expect(errorAlert).toHaveTextContent('Network error: failed to delete');
+      expect(errorAlert).toHaveTextContent('Failed to delete video');
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
   });

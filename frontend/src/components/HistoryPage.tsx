@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useHistory } from '../hooks/useHistory';
 import VideoCard from './VideoCard';
@@ -9,6 +10,7 @@ import Icon from './Icon';
 
 /** Protected page: distinct videos watched by the current user, most recent first, with clear-history confirmation. */
 export const HistoryPage: React.FC = () => {
+  const { t } = useTranslation();
   const {
     videos,
     totalVideos,
@@ -33,17 +35,17 @@ export const HistoryPage: React.FC = () => {
   };
 
   if (loading) {
-    return <Skeleton label="Loading history" variant="cards" />;
+    return <Skeleton label={t('history.loading')} variant="cards" />;
   }
 
   if (error) {
     return (
       <div className="alert alert-danger my-4 text-center" role="alert">
-        <h2 className="h4 alert-heading">Error Loading History</h2>
+        <h2 className="h4 alert-heading">{t('history.loadErrorTitle')}</h2>
         <p className="mb-3">{error}</p>
         <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
           <Icon name="refresh" />
-          Try again
+          {t('common.tryAgain')}
         </button>
       </div>
     );
@@ -54,36 +56,39 @@ export const HistoryPage: React.FC = () => {
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
           <h1 className="h3 mb-0">
-            Watch History {videos.length > 0 && <span className="text-body-secondary fs-5">({totalVideos})</span>}
+            {t('history.title')}{' '}
+            {videos.length > 0 && <span className="text-body-secondary fs-5">({totalVideos})</span>}
           </h1>
         </div>
         {videos.length > 0 && (
           <button type="button" className="btn btn-soft-danger" onClick={() => setShowConfirmModal(true)}>
             <Icon name="trash" />
-            Clear history
+            {t('history.clear')}
           </button>
         )}
       </div>
 
       {videos.length === 0 ? (
         <EmptyState
-          message="You have not watched any videos yet."
+          message={t('history.empty')}
           illustration="history"
           action={
             <Link to="/" className="btn btn-primary">
-              Browse videos
+              {t('common.browseVideos')}
             </Link>
           }
         />
       ) : (
-        <section aria-label="Watched videos">
+        <section aria-label={t('history.watchedVideos')}>
           <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
             {videos.map((video) => {
               const watchedAgo = formatTimeAgo(video.lastViewedAt);
               return (
                 <div key={video.id} className="col d-flex flex-column">
                   <VideoCard video={video} />
-                  {watchedAgo && <p className="text-body-secondary small mt-1 mb-0">Watched {watchedAgo}</p>}
+                  {watchedAgo && (
+                    <p className="text-body-secondary small mt-1 mb-0">{t('history.watched', { ago: watchedAgo })}</p>
+                  )}
                 </div>
               );
             })}
@@ -91,14 +96,14 @@ export const HistoryPage: React.FC = () => {
 
           {loadMoreError && (
             <div className="alert alert-danger mt-3 text-center" role="alert">
-              Could not load more history: {loadMoreError}
+              {loadMoreError}
             </div>
           )}
 
           {hasMore && (
             <div className="text-center mt-4">
               <button type="button" className="btn btn-soft" onClick={() => void loadMore()} disabled={loadingMore}>
-                {loadingMore ? 'Loading...' : 'Load more'}
+                {loadingMore ? t('common.loading') : t('common.loadMore')}
               </button>
             </div>
           )}
@@ -118,12 +123,12 @@ export const HistoryPage: React.FC = () => {
               <div className="modal-content">
                 <div className="modal-header">
                   <h2 className="modal-title h5" id="clear-history-modal-title">
-                    Clear Watch History
+                    {t('history.clearTitle')}
                   </h2>
                   <button
                     type="button"
                     className="btn-close"
-                    aria-label="Close"
+                    aria-label={t('common.close')}
                     disabled={clearing}
                     onClick={() => setShowConfirmModal(false)}
                   />
@@ -134,9 +139,7 @@ export const HistoryPage: React.FC = () => {
                       {clearError}
                     </div>
                   )}
-                  <p className="mb-0">
-                    Are you sure you want to clear your watch history? This action cannot be undone.
-                  </p>
+                  <p className="mb-0">{t('history.clearConfirm')}</p>
                 </div>
                 <div className="modal-footer">
                   <button
@@ -145,7 +148,7 @@ export const HistoryPage: React.FC = () => {
                     disabled={clearing}
                     onClick={() => setShowConfirmModal(false)}
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="button"
@@ -153,7 +156,7 @@ export const HistoryPage: React.FC = () => {
                     disabled={clearing}
                     onClick={() => void handleConfirmClear()}
                   >
-                    {clearing ? 'Clearing...' : 'Confirm clear history'}
+                    {clearing ? t('history.clearing') : t('history.confirmClear')}
                   </button>
                 </div>
               </div>

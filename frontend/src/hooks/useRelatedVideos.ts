@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import { videoService } from '../services/videoService';
 import type { VideoSummary } from '../types/video';
 
@@ -36,7 +37,7 @@ export function useRelatedVideos(videoId: number | undefined, size = 8): UseRela
       .catch((err: unknown) => {
         if (isMounted) {
           setVideos([]);
-          setError(err instanceof Error ? err.message : 'Failed to load related videos');
+          setError(translateError(err, 'errors.load.relatedVideos'));
           setLoading(false);
         }
       });

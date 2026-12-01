@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { translateError } from '../i18n/errors';
 import GoogleLoginButton from './GoogleLoginButton';
 
 // Error codes the backend sends after a failed Google login (/login?error=<code>)
 const GOOGLE_ERRORS = new Map<string, string>([
-  ['google', 'Google sign-in failed. Please try again.'],
-  ['google_email_exists', 'An account with this email already exists. Sign in with your password.'],
+  ['google', 'login.googleFailed'],
+  ['google_email_exists', 'login.googleEmailExists'],
 ]);
 
 export const LoginPage: React.FC = () => {
+  const { t } = useTranslation();
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -18,7 +21,8 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   // Only known codes are shown: the query string itself is never rendered
-  const [error, setError] = useState<string | null>(GOOGLE_ERRORS.get(searchParams.get('error') ?? '') ?? null);
+  const googleErrorKey = GOOGLE_ERRORS.get(searchParams.get('error') ?? '');
+  const [error, setError] = useState<string | null>(googleErrorKey ? t(googleErrorKey) : null);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -26,11 +30,11 @@ export const LoginPage: React.FC = () => {
     setError(null);
 
     if (!email.trim()) {
-      setError('Email or username is required');
+      setError(t('login.emailOrUsernameRequired'));
       return;
     }
     if (!password) {
-      setError('Password is required');
+      setError(t('login.passwordRequired'));
       return;
     }
 
@@ -40,14 +44,7 @@ export const LoginPage: React.FC = () => {
       const from = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/';
       navigate(from, { replace: true });
     } catch (err: unknown) {
-      if (err && typeof err === 'object' && 'response' in err) {
-        const res = (err as { response?: { data?: { detail?: string; message?: string } } }).response;
-        setError(res?.data?.detail || res?.data?.message || 'Invalid credentials');
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Login failed. Please check your credentials.');
-      }
+      setError(translateError(err, 'login.failed', { byStatus: { 401: 'errors.field.invalidCredentials' } }));
     } finally {
       setIsLoading(false);
     }
@@ -59,7 +56,7 @@ export const LoginPage: React.FC = () => {
         <div className="col-12 col-sm-10 col-md-8 col-lg-5">
           <div className="card shadow-sm border-0">
             <div className="card-body p-4">
-              <h2 className="card-title text-center mb-4">Log In to ProTube</h2>
+              <h2 className="card-title text-center mb-4">{t('login.title')}</h2>
 
               {error && (
                 <div className="alert alert-danger" role="alert">
@@ -70,7 +67,7 @@ export const LoginPage: React.FC = () => {
               <form onSubmit={handleSubmit} noValidate>
                 <div className="mb-3">
                   <label htmlFor="email" className="form-label">
-                    Email or Username
+                    {t('login.emailOrUsername')}
                   </label>
                   <input
                     type="text"
@@ -79,7 +76,7 @@ export const LoginPage: React.FC = () => {
                     name="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter email or username"
+                    placeholder={t('login.emailOrUsernamePlaceholder')}
                     disabled={isLoading}
                     autoComplete="username"
                   />
@@ -87,7 +84,7 @@ export const LoginPage: React.FC = () => {
 
                 <div className="mb-4">
                   <label htmlFor="password" className="form-label">
-                    Password
+                    {t('login.password')}
                   </label>
                   <input
                     type="password"
@@ -96,22 +93,22 @@ export const LoginPage: React.FC = () => {
                     name="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password"
+                    placeholder={t('login.passwordPlaceholder')}
                     disabled={isLoading}
                     autoComplete="current-password"
                   />
                 </div>
 
                 <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isLoading}>
-                  {isLoading ? 'Logging in...' : 'Log In'}
+                  {isLoading ? t('login.submitting') : t('login.submit')}
                 </button>
               </form>
 
               <GoogleLoginButton />
 
               <div className="text-center mt-3">
-                <span className="text-muted">Don&apos;t have an account? </span>
-                <Link to="/register">Register</Link>
+                <span className="text-muted">{t('login.noAccount')} </span>
+                <Link to="/register">{t('login.registerLink')}</Link>
               </div>
             </div>
           </div>

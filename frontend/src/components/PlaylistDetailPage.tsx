@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { usePlaylistDetail } from '../hooks/usePlaylistDetail';
-import { extractErrorMessage } from '../services/playlistService';
+import { translateError } from '../i18n/errors';
 import { formatTimeAgo } from '../utils/format';
 import VideoCard from './VideoCard';
 import Skeleton from './Skeleton';
@@ -11,6 +12,7 @@ import Icon from './Icon';
 
 /** Protected page showing a private playlist's videos (newest added first) and remove controls. */
 export const PlaylistDetailPage: React.FC = () => {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const { playlist, loading, error, notFound, forbidden, removeVideo, renamePlaylist, refresh } = usePlaylistDetail(id);
 
@@ -31,7 +33,7 @@ export const PlaylistDetailPage: React.FC = () => {
     event.preventDefault();
     const trimmed = editName.trim();
     if (!trimmed) {
-      setActionError('Playlist name is required');
+      setActionError(t('playlists.nameRequired'));
       return;
     }
     setRenaming(true);
@@ -40,7 +42,7 @@ export const PlaylistDetailPage: React.FC = () => {
       await renamePlaylist(trimmed);
       setEditing(false);
     } catch (err) {
-      setActionError(extractErrorMessage(err, 'Failed to rename playlist'));
+      setActionError(translateError(err, 'playlists.errors.rename'));
     } finally {
       setRenaming(false);
     }
@@ -53,7 +55,7 @@ export const PlaylistDetailPage: React.FC = () => {
     try {
       await removeVideo(videoId);
     } catch (err) {
-      setActionError(extractErrorMessage(err, 'Failed to remove video from playlist'));
+      setActionError(translateError(err, 'playlists.errors.removeVideo'));
     } finally {
       setRemovingIds((prev) => {
         const next = new Set(prev);
@@ -64,16 +66,16 @@ export const PlaylistDetailPage: React.FC = () => {
   };
 
   if (loading) {
-    return <Skeleton label="Loading playlist" variant="cards" />;
+    return <Skeleton label={t('playlistDetail.loading')} variant="cards" />;
   }
 
   if (forbidden) {
     return (
       <div className="alert alert-danger my-4 text-center" role="alert">
-        <h2 className="h4 alert-heading">Access Denied</h2>
-        <p className="mb-3">You do not have permission to view this private playlist.</p>
+        <h2 className="h4 alert-heading">{t('playlistDetail.forbiddenTitle')}</h2>
+        <p className="mb-3">{t('playlistDetail.forbiddenMessage')}</p>
         <Link to="/playlists" className="btn btn-primary">
-          Back to playlists
+          {t('playlistDetail.backToPlaylists')}
         </Link>
       </div>
     );
@@ -82,10 +84,10 @@ export const PlaylistDetailPage: React.FC = () => {
   if (notFound || !playlist) {
     return (
       <div className="alert alert-warning my-4 text-center" role="alert">
-        <h2 className="h4 alert-heading">Playlist Not Found</h2>
-        <p className="mb-3">The playlist you are looking for does not exist.</p>
+        <h2 className="h4 alert-heading">{t('playlistDetail.notFoundTitle')}</h2>
+        <p className="mb-3">{t('playlistDetail.notFoundMessage')}</p>
         <Link to="/playlists" className="btn btn-primary">
-          Back to playlists
+          {t('playlistDetail.backToPlaylists')}
         </Link>
       </div>
     );
@@ -94,10 +96,10 @@ export const PlaylistDetailPage: React.FC = () => {
   if (error) {
     return (
       <div className="alert alert-danger my-4 text-center" role="alert">
-        <h2 className="h4 alert-heading">Error Loading Playlist</h2>
+        <h2 className="h4 alert-heading">{t('playlistDetail.loadErrorTitle')}</h2>
         <p className="mb-3">{error}</p>
         <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
-          Try again
+          {t('playlists.tryAgain')}
         </button>
       </div>
     );
@@ -108,7 +110,7 @@ export const PlaylistDetailPage: React.FC = () => {
       <div className="mb-3">
         <Link to="/playlists" className="btn btn-ghost btn-sm">
           <Icon name="arrow-left" />
-          Back to playlists
+          {t('playlistDetail.backToPlaylists')}
         </Link>
       </div>
 
@@ -119,7 +121,7 @@ export const PlaylistDetailPage: React.FC = () => {
               <input
                 type="text"
                 className="form-control form-control-sm"
-                aria-label="Playlist name"
+                aria-label={t('playlistDetail.name')}
                 maxLength={100}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
@@ -128,7 +130,7 @@ export const PlaylistDetailPage: React.FC = () => {
               />
               <button type="submit" className="btn btn-primary btn-sm" disabled={renaming}>
                 <Icon name="check" />
-                {renaming ? 'Saving...' : 'Save'}
+                {renaming ? t('playlists.saving') : t('playlists.save')}
               </button>
             </div>
             <button
@@ -137,21 +139,23 @@ export const PlaylistDetailPage: React.FC = () => {
               disabled={renaming}
               onClick={() => setEditing(false)}
             >
-              Cancel
+              {t('playlists.cancel')}
             </button>
           </form>
         ) : (
           <div className="d-flex align-items-center gap-2">
-            <h1 className="h3 mb-0">{playlist.name}</h1>
+            <h1 className="h3 mb-0">{playlist.watchLater ? t('playlists.watchLater') : playlist.name}</h1>
             <span className="text-body-secondary fs-5">({playlist.videos.length})</span>
-            {playlist.watchLater && <span className="badge bg-secondary-subtle text-secondary-emphasis">Default</span>}
+            {playlist.watchLater && (
+              <span className="badge bg-secondary-subtle text-secondary-emphasis">{t('playlists.default')}</span>
+            )}
           </div>
         )}
 
         {!playlist.watchLater && !editing && (
           <button type="button" className="btn btn-soft" onClick={handleStartRename}>
             <Icon name="pencil" />
-            Rename
+            {t('playlists.renameButton')}
           </button>
         )}
       </div>
@@ -164,16 +168,16 @@ export const PlaylistDetailPage: React.FC = () => {
 
       {playlist.videos.length === 0 ? (
         <EmptyState
-          message="This playlist has no videos yet."
+          message={t('playlistDetail.empty')}
           illustration="playlist"
           action={
             <Link to="/" className="btn btn-primary">
-              Browse videos
+              {t('playlistDetail.browse')}
             </Link>
           }
         />
       ) : (
-        <section aria-label="Playlist videos">
+        <section aria-label={t('playlistDetail.videos')}>
           <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
             {playlist.videos.map((video) => {
               const addedAgo = formatTimeAgo(video.addedAt);
@@ -181,16 +185,18 @@ export const PlaylistDetailPage: React.FC = () => {
                 <div key={video.id} className="col d-flex flex-column">
                   <VideoCard video={video} />
                   <div className="d-flex justify-content-between align-items-center mt-1 gap-2">
-                    <span className="text-body-secondary small">{addedAgo ? `Added ${addedAgo}` : ''}</span>
+                    <span className="text-body-secondary small">
+                      {addedAgo ? t('playlistDetail.added', { ago: addedAgo }) : ''}
+                    </span>
                     <button
                       type="button"
                       className="btn btn-ghost-danger btn-sm"
-                      aria-label={`Remove ${video.title} from playlist`}
+                      aria-label={t('playlistDetail.removeLabel', { title: video.title })}
                       disabled={removingIds.has(video.id)}
                       onClick={() => void handleRemoveVideo(video.id)}
                     >
                       <Icon name="trash" />
-                      {removingIds.has(video.id) ? 'Removing...' : 'Remove'}
+                      {removingIds.has(video.id) ? t('playlistDetail.removing') : t('playlistDetail.remove')}
                     </button>
                   </div>
                 </div>

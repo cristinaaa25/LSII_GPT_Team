@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import { HistoryVideo } from '../types/video';
 import { userService } from '../services/userService';
 
@@ -48,7 +49,7 @@ export const useHistory = (): UseHistoryResult => {
       setHasMore(!firstPage.last);
       nextPage.current = 1;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load watch history');
+      setError(translateError(err, 'errors.load.history'));
     } finally {
       setLoading(false);
     }
@@ -72,7 +73,7 @@ export const useHistory = (): UseHistoryResult => {
       setTotalVideos(page.totalElements);
       setHasMore(!page.last);
     } catch (err) {
-      setLoadMoreError(err instanceof Error ? err.message : 'Failed to load more history');
+      setLoadMoreError(translateError(err, 'errors.load.moreHistory'));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
@@ -95,7 +96,7 @@ export const useHistory = (): UseHistoryResult => {
       nextPage.current = 1;
       return true;
     } catch (err) {
-      setClearError(err instanceof Error ? err.message : 'Failed to clear watch history');
+      setClearError(translateError(err, 'errors.load.clearHistory'));
       return false;
     } finally {
       clearingRef.current = false;

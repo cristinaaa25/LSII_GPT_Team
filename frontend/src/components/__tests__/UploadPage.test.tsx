@@ -204,7 +204,7 @@ describe('UploadPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Upload Video' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('File size exceeds the 100MB limit');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The file is larger than 100 MB.');
     expect(screen.getByRole('button', { name: 'Upload Video' })).not.toBeDisabled();
   });
 
@@ -244,6 +244,6 @@ describe('UploadPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Upload Video' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Network upload failed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to upload video');
   });
 });
