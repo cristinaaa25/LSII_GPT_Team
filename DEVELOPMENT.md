@@ -106,7 +106,16 @@ mvn spring-boot:run
 * `dev` persists data in PostgreSQL (start it with `docker compose up -d db`) and validates the schema against Flyway migrations (`ddl-auto=validate`). Initial test data loading is controlled by `pro_tube.load_initial_data`: when `true` (default in `dev`), every `<id>.json` in the store folder is imported on startup with its comments and a placeholder author per channel/commenter. The import is idempotent (videos already imported, matched by store id, are skipped). Unit/slice tests use an in-memory database with PostgreSQL compatibility mode.
 * From IntelliJ you can instead use the shared **ProtubeBackApplication** run configuration (`.run/`) — edit its
   environment variables to point to your own store folder.
-* CORS is open for `/api/**` and `/auth/**`, so the Vite dev server can call the API directly.
+* CORS is open for `/api/**` and `/auth/**`, so the Vite dev server can call the API directly (`Authorization` and `Retry-After` headers are exposed).
+
+### Login rate limiting
+
+`POST /api/auth/login` limits consecutive failed login attempts per `(username/email, client IP)` pair using an in-memory store configured in `backend/src/main/resources/application.properties`:
+
+* `pro_tube.auth.login-rate-limit.max-attempts` (default `5`)
+* `pro_tube.auth.login-rate-limit.window-minutes` (default `15`)
+
+> **Per-instance limitation:** The rate-limit counters live in memory inside each backend JVM process (with no external cache or database). In a multi-instance deployment without sticky sessions, each instance tracks attempts independently.
 
 ### API documentation (Swagger UI)
 

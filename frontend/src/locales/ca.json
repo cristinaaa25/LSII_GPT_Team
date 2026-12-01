@@ -124,7 +124,10 @@
     "registerLink": "Registra't",
     "googleFailed": "No s'ha pogut iniciar la sessió amb Google. Torna-ho a provar.",
     "googleEmailExists": "Ja existeix un compte amb aquest correu. Inicia la sessió amb la contrasenya.",
-    "passwordRequired": "La contrasenya és obligatòria"
+    "passwordRequired": "La contrasenya és obligatòria",
+    "rateLimited": "Massa intents fallits d'inici de sessió. Torna-ho a provar d'aquí a {{time}}.",
+    "timeMinutesSeconds": "{{minutes}}m {{seconds}}s",
+    "timeSeconds": "{{seconds}}s"
   },
   "register": {
     "title": "Crea el teu compte de ProTube",

@@ -57,13 +57,37 @@ const KNOWN_DETAILS: KnownDetail[] = [
   { pattern: /"Watch later" is a reserved playlist name/i, key: 'errors.field.playlistNameReserved' },
 ];
 
+interface HeadersLike {
+  get?: (name: string) => unknown;
+  [key: string]: unknown;
+}
+
 interface ErrorLike {
-  response?: { status?: number; data?: unknown };
+  response?: { status?: number; data?: unknown; headers?: HeadersLike };
 }
 
 export function getErrorStatus(error: unknown): number | undefined {
   const status = (error as ErrorLike | null)?.response?.status;
   return typeof status === 'number' ? status : undefined;
+}
+
+/** Reads the HTTP Retry-After header as positive integer seconds when present. */
+export function getRetryAfterSeconds(error: unknown): number | undefined {
+  const headers = (error as ErrorLike | null)?.response?.headers;
+  if (!headers || typeof headers !== 'object') return undefined;
+
+  let raw: unknown;
+  if (typeof headers.get === 'function') {
+    raw = headers.get('retry-after');
+  }
+  if (raw == null) {
+    const entry = Object.entries(headers).find(([key]) => key.toLowerCase() === 'retry-after');
+    raw = entry?.[1];
+  }
+
+  if (typeof raw !== 'string' && typeof raw !== 'number') return undefined;
+  const parsed = Number.parseInt(String(raw).trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
 /** The backend's English message: ProblemDetail `detail`, or `message`/`error`, or a plain string body. */
