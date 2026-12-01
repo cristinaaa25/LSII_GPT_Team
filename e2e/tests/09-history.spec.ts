@@ -29,7 +29,8 @@ test.describe('Watch History', () => {
     );
     await firstCard.getByRole('link').first().click();
     await expect(page).toHaveURL(/\/videos\/\d+/);
-    const videoEl = page.locator('video');
+    // The player's own <video>: related-video cards add hidden preview <video> elements to the page
+    const videoEl = page.getByRole('region', { name: 'Video player' }).locator('video');
     await expect(videoEl).toBeVisible();
 
     // If autoplay was blocked, a play event registers the view (only the first play per page load counts)
