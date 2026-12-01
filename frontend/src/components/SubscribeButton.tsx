@@ -1,6 +1,8 @@
 import React, { useContext, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { translateError } from '../i18n/errors';
 import { userService } from '../services/userService';
 import { SubscriptionStatus } from '../types/user';
 import Icon from './Icon';
@@ -20,6 +22,7 @@ interface Props {
  * nothing is shown on your own channel.
  */
 export const SubscribeButton: React.FC<Props> = ({ channel, subscribed, onChange, size }) => {
+  const { t } = useTranslation();
   const currentUser = useContext(AuthContext)?.user ?? null;
   const location = useLocation();
   const [saving, setSaving] = useState(false);
@@ -34,7 +37,7 @@ export const SubscribeButton: React.FC<Props> = ({ channel, subscribed, onChange
   if (!currentUser) {
     return (
       <Link to="/login" state={{ from: location }} className={`btn btn-primary${sizeClass}`}>
-        Subscribe
+        {t('subscribe.subscribe')}
       </Link>
     );
   }
@@ -50,7 +53,7 @@ export const SubscribeButton: React.FC<Props> = ({ channel, subscribed, onChange
     try {
       onChange(subscribed ? await userService.unsubscribe(channel) : await userService.subscribe(channel));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update subscription');
+      setError(translateError(err, 'subscribe.failed'));
     } finally {
       setSaving(false);
     }
@@ -66,11 +69,11 @@ export const SubscribeButton: React.FC<Props> = ({ channel, subscribed, onChange
         disabled={saving}
       >
         {subscribed && !saving && <Icon name="check" />}
-        {saving ? 'Saving...' : subscribed ? 'Subscribed' : 'Subscribe'}
+        {saving ? t('subscribe.saving') : subscribed ? t('subscribe.subscribed') : t('subscribe.subscribe')}
       </button>
       {error && (
         <div className="alert alert-danger py-1 px-2 small mt-2 mb-0" role="alert">
-          Could not update the subscription: {error}
+          {error}
         </div>
       )}
     </div>

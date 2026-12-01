@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { formatPlayerTime, PLAYBACK_RATES } from '../utils/player';
 
@@ -30,6 +31,7 @@ const isTextField = (target: EventTarget | null) => {
  * The native controls stay on until React has mounted the custom ones, so the video still plays without JS.
  */
 const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, onPlay }) => {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -227,7 +229,7 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
       ref={containerRef}
       className={`pt-player shadow-sm mb-3${showControls ? '' : ' pt-player-idle'}`}
       role="region"
-      aria-label="Video player"
+      aria-label={t('player.label')}
       // Focusable so the keyboard shortcuts work after clicking the video
       tabIndex={enhanced ? 0 : -1}
       onKeyDown={enhanced ? handleKeyDown : undefined}
@@ -289,12 +291,15 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
           <input
             type="range"
             className="pt-range pt-range-seek"
-            aria-label="Seek"
+            aria-label={t('player.seek')}
             min={0}
             max={duration || 0}
             step={0.1}
             value={Math.min(currentTime, duration || 0)}
-            aria-valuetext={`${formatPlayerTime(currentTime)} of ${formatPlayerTime(duration)}`}
+            aria-valuetext={t('player.timeOf', {
+              current: formatPlayerTime(currentTime),
+              total: formatPlayerTime(duration),
+            })}
             onChange={(e) => seekTo(Number(e.target.value))}
             style={{ '--played': `${playedPct}%`, '--buffered': `${bufferedPct}%` } as React.CSSProperties}
           />
@@ -303,8 +308,8 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
             <button
               type="button"
               className="pt-player-btn"
-              aria-label={playing ? 'Pause' : 'Play'}
-              title={playing ? 'Pause (k)' : 'Play (k)'}
+              aria-label={playing ? t('player.pause') : t('player.play')}
+              title={playing ? t('player.pauseKey') : t('player.playKey')}
               onClick={togglePlay}
             >
               <Icon name={playing ? 'pause' : 'play'} filled />
@@ -314,8 +319,8 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
               <button
                 type="button"
                 className="pt-player-btn"
-                aria-label={muted ? 'Unmute' : 'Mute'}
-                title={muted ? 'Unmute (m)' : 'Mute (m)'}
+                aria-label={muted ? t('player.unmute') : t('player.mute')}
+                title={muted ? t('player.unmuteKey') : t('player.muteKey')}
                 onClick={toggleMute}
               >
                 <Icon name={muted || volume === 0 ? 'volume-off' : 'volume'} />
@@ -323,7 +328,7 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
               <input
                 type="range"
                 className="pt-range pt-range-volume"
-                aria-label="Volume"
+                aria-label={t('player.volume')}
                 min={0}
                 max={1}
                 step={0.05}
@@ -344,16 +349,16 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
               <button
                 type="button"
                 className="pt-player-btn pt-player-speed"
-                aria-label="Playback speed"
+                aria-label={t('player.speed')}
                 aria-haspopup="menu"
                 aria-expanded={speedOpen}
-                title="Playback speed"
+                title={t('player.speed')}
                 onClick={() => setSpeedOpen((open) => !open)}
               >
                 {rate}x
               </button>
               {speedOpen && (
-                <div className="pt-player-menu" role="menu" aria-label="Playback speed">
+                <div className="pt-player-menu" role="menu" aria-label={t('player.speed')}>
                   {PLAYBACK_RATES.map((value) => (
                     <button
                       key={value}
@@ -363,7 +368,7 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
                       className={`pt-player-menu-item${rate === value ? ' is-active' : ''}`}
                       onClick={() => changeRate(value)}
                     >
-                      {value === 1 ? 'Normal' : `${value}x`}
+                      {value === 1 ? t('player.normalSpeed') : `${value}x`}
                     </button>
                   ))}
                 </div>
@@ -373,8 +378,8 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
             <button
               type="button"
               className="pt-player-btn"
-              aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}
-              title={fullscreen ? 'Exit full screen (f)' : 'Full screen (f)'}
+              aria-label={fullscreen ? t('player.exitFullscreen') : t('player.fullscreen')}
+              title={fullscreen ? t('player.exitFullscreenKey') : t('player.fullscreenKey')}
               onClick={toggleFullscreen}
             >
               <Icon name={fullscreen ? 'minimize' : 'maximize'} />

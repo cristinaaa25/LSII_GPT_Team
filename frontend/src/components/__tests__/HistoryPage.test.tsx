@@ -115,7 +115,7 @@ describe('HistoryPage', () => {
         totalVideos: 15,
         hasMore: true,
         loadingMore: true,
-        loadMoreError: 'Timeout',
+        loadMoreError: 'Failed to load more history',
       })
     );
     rerender(
@@ -125,7 +125,7 @@ describe('HistoryPage', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Loading...' })).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more history: Timeout');
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load more history');
   });
 
   it('asks for confirmation before clearing history and closes the modal on confirm', async () => {

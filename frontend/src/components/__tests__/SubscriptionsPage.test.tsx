@@ -135,12 +135,12 @@ describe('SubscriptionsPage', () => {
         totalVideos: 20,
         hasMore: true,
         loadingMore: true,
-        loadMoreError: 'Timeout',
+        loadMoreError: 'Failed to load more videos',
       })
     );
     renderPage();
 
     expect(screen.getByRole('button', { name: 'Loading...' })).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load more videos: Timeout');
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load more videos');
   });
 });

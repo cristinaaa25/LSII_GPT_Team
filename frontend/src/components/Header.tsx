@@ -1,20 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { resolveAvatarUrl } from '../utils/format';
 import Avatar from './Avatar';
+import LanguageSelector from './LanguageSelector';
 import ThemeToggle from './ThemeToggle';
 
 const USER_MENU_LINKS = [
-  { to: '/profile', label: 'Profile' },
-  { to: '/subscriptions', label: 'Subscriptions' },
-  { to: '/history', label: 'History' },
-  { to: '/playlists', label: 'Playlists' },
-  { to: '/analytics', label: 'Analytics' },
+  { to: '/profile', labelKey: 'header.profile' },
+  { to: '/subscriptions', labelKey: 'header.subscriptions' },
+  { to: '/history', labelKey: 'header.history' },
+  { to: '/playlists', labelKey: 'header.playlists' },
+  { to: '/analytics', labelKey: 'header.analytics' },
 ];
 
 export const Header: React.FC = () => {
+  const { t } = useTranslation();
   const { user, isAuthenticated, logout } = useAuth();
   const { theme } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -65,11 +68,11 @@ export const Header: React.FC = () => {
 
   return (
     <header className="navbar navbar-expand-lg pt-header sticky-top">
-      <nav className="container-fluid pt-header-bar" aria-label="Main">
-        <Link to="/" className="navbar-brand d-flex align-items-center py-0 me-0" aria-label="ProTube home">
+      <nav className="container-fluid pt-header-bar" aria-label={t('header.mainNav')}>
+        <Link to="/" className="navbar-brand d-flex align-items-center py-0 me-0" aria-label={t('header.home')}>
           <img
             src={theme === 'dark' ? '/logo-dark.svg' : '/logo.svg'}
-            alt="ProTube logo"
+            alt={t('header.logoAlt')}
             className="pt-logo"
             width={150}
             height={36}
@@ -83,7 +86,7 @@ export const Header: React.FC = () => {
             className="pt-icon-btn d-lg-none"
             aria-controls="main-navigation"
             aria-expanded={menuOpen}
-            aria-label="Toggle navigation"
+            aria-label={t('header.toggleNavigation')}
             onClick={() => setMenuOpen((open) => !open)}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -101,12 +104,12 @@ export const Header: React.FC = () => {
             <input
               type="search"
               className="form-control pt-search-input"
-              placeholder="Search videos"
-              aria-label="Search videos"
+              placeholder={t('header.searchPlaceholder')}
+              aria-label={t('header.searchPlaceholder')}
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
             />
-            <button type="submit" className="pt-search-btn" aria-label="Search" title="Search">
+            <button type="submit" className="pt-search-btn" aria-label={t('header.search')} title={t('header.search')}>
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
                 <path d="M15.5 15.5L20 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -114,11 +117,13 @@ export const Header: React.FC = () => {
             </button>
           </form>
 
+          {/* Inside the collapse: on mobile the language selector is reachable from the hamburger menu */}
           <div className="pt-header-group">
+            <LanguageSelector />
             {isAuthenticated && user ? (
               <>
                 <Link to="/upload" className="btn btn-primary pt-header-btn">
-                  Upload
+                  {t('header.upload')}
                 </Link>
                 <div className="dropdown position-relative" ref={dropdownRef}>
                   <button
@@ -127,7 +132,7 @@ export const Header: React.FC = () => {
                     onClick={() => setDropdownOpen(!dropdownOpen)}
                     aria-expanded={dropdownOpen}
                     aria-haspopup="true"
-                    aria-label="User menu"
+                    aria-label={t('header.userMenu')}
                   >
                     <Avatar src={resolveAvatarUrl(user.avatarUrl)} name={user.username} size={28} />
                     <span className="text-truncate" style={{ maxWidth: '10rem' }}>
@@ -150,7 +155,7 @@ export const Header: React.FC = () => {
                       {USER_MENU_LINKS.map((link) => (
                         <li key={link.to}>
                           <Link to={link.to} className="dropdown-item" onClick={() => setDropdownOpen(false)}>
-                            {link.label}
+                            {t(link.labelKey)}
                           </Link>
                         </li>
                       ))}
@@ -160,7 +165,7 @@ export const Header: React.FC = () => {
                           className="dropdown-item"
                           onClick={() => setDropdownOpen(false)}
                         >
-                          Public Profile
+                          {t('header.publicProfile')}
                         </Link>
                       </li>
                       <li>
@@ -168,7 +173,7 @@ export const Header: React.FC = () => {
                       </li>
                       <li>
                         <button type="button" className="dropdown-item text-danger" onClick={handleLogout}>
-                          Logout
+                          {t('header.logout')}
                         </button>
                       </li>
                     </ul>
@@ -178,10 +183,10 @@ export const Header: React.FC = () => {
             ) : (
               <>
                 <Link to="/login" className="btn btn-outline-primary pt-header-btn">
-                  Log In
+                  {t('header.login')}
                 </Link>
                 <Link to="/register" className="btn btn-primary pt-header-btn">
-                  Register
+                  {t('header.register')}
                 </Link>
               </>
             )}

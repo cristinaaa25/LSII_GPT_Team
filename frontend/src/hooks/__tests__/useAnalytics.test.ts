@@ -92,7 +92,7 @@ describe('useAnalytics', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(result.current.error).toBe('Network failure');
+    expect(result.current.error).toBe('Failed to load analytics');
     expect(result.current.analytics).toBeNull();
   });
 

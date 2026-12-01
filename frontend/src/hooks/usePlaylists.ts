@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { extractErrorMessage, playlistService } from '../services/playlistService';
+import { translateError } from '../i18n/errors';
+import { playlistService } from '../services/playlistService';
 import type { PlaylistSummary } from '../types/playlist';
 
 interface UsePlaylistsResult {
@@ -25,7 +26,7 @@ export const usePlaylists = (): UsePlaylistsResult => {
       const data = await playlistService.getMyPlaylists();
       setPlaylists(data);
     } catch (err) {
-      setError(extractErrorMessage(err, 'Failed to load playlists'));
+      setError(translateError(err, 'errors.load.playlists'));
     } finally {
       setLoading(false);
     }

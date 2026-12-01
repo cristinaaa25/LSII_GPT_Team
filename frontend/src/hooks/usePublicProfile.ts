@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import axios from 'axios';
 import { SubscriptionStatus, UserProfile } from '../types/user';
 import { VideoSummary } from '../types/video';
@@ -66,7 +67,7 @@ export const usePublicProfile = (username: string | undefined): UsePublicProfile
       if (axios.isAxiosError(err) && err.response?.status === 404) {
         setNotFound(true);
       } else {
-        setError(err instanceof Error ? err.message : 'Failed to load profile');
+        setError(translateError(err, 'errors.load.profile'));
       }
     } finally {
       setLoading(false);
@@ -91,7 +92,7 @@ export const usePublicProfile = (username: string | undefined): UsePublicProfile
       setTotalVideos(page.totalElements);
       setHasMore(!page.last);
     } catch (err) {
-      setLoadMoreError(err instanceof Error ? err.message : 'Failed to load more videos');
+      setLoadMoreError(translateError(err, 'errors.load.moreVideos'));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);

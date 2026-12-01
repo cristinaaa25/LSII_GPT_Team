@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams, Link } from 'react-router-dom';
 import { usePublicProfile } from '../hooks/usePublicProfile';
 import VideoCard from './VideoCard';
@@ -10,6 +11,7 @@ import Avatar from './Avatar';
 import EmptyState from './EmptyState';
 
 export const PublicProfilePage: React.FC = () => {
+  const { t } = useTranslation();
   const { username } = useParams<{ username: string }>();
   const {
     profile,
@@ -26,16 +28,16 @@ export const PublicProfilePage: React.FC = () => {
   } = usePublicProfile(username);
 
   if (loading) {
-    return <Skeleton label="Loading profile" variant="cards" />;
+    return <Skeleton label={t('publicProfile.loading')} variant="cards" />;
   }
 
   if (error) {
     return (
       <div className="alert alert-danger my-4 text-center" role="alert">
-        <h2 className="h4 alert-heading">Error Loading Profile</h2>
+        <h2 className="h4 alert-heading">{t('publicProfile.loadErrorTitle')}</h2>
         <p className="mb-3">{error}</p>
         <Link to="/" className="btn btn-primary">
-          Back to home
+          {t('publicProfile.backHome')}
         </Link>
       </div>
     );
@@ -43,7 +45,10 @@ export const PublicProfilePage: React.FC = () => {
 
   if (notFound || !profile) {
     return (
-      <NotFoundPage title="User Not Found" message={`The user @${username} does not exist or may have been removed.`} />
+      <NotFoundPage
+        title={t('publicProfile.notFoundTitle')}
+        message={t('publicProfile.notFoundMessage', { username })}
+      />
     );
   }
 
@@ -52,7 +57,7 @@ export const PublicProfilePage: React.FC = () => {
   return (
     <div className="public-profile-page py-3">
       {/* Profile Header (Public view, strictly read-only) */}
-      <header className="card shadow-sm mb-4" aria-label="User profile">
+      <header className="card shadow-sm mb-4" aria-label={t('publicProfile.header')}>
         <div className="card-body d-flex flex-column flex-sm-row align-items-center gap-4 p-4">
           <div>
             <Avatar src={avatar} name={profile.username} size={96} className="border fs-1" />
@@ -68,7 +73,7 @@ export const PublicProfilePage: React.FC = () => {
                 {profile.description}
               </p>
             ) : (
-              <p className="text-body-secondary small fst-italic mb-0">No description provided.</p>
+              <p className="text-body-secondary small fst-italic mb-0">{t('publicProfile.noDescription')}</p>
             )}
           </div>
 
@@ -83,13 +88,13 @@ export const PublicProfilePage: React.FC = () => {
       </header>
 
       {/* Videos Section */}
-      <section aria-label="User videos">
+      <section aria-label={t('publicProfile.videos')}>
         <h2 className="h4 mb-3">
-          Videos <span className="text-body-secondary fs-6">({totalVideos})</span>
+          {t('publicProfile.videosTitle')} <span className="text-body-secondary fs-6">({totalVideos})</span>
         </h2>
 
         {videos.length === 0 ? (
-          <EmptyState message="No videos uploaded yet." illustration="videos" />
+          <EmptyState message={t('publicProfile.noVideos')} illustration="videos" />
         ) : (
           <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
             {videos.map((video) => (
@@ -102,14 +107,14 @@ export const PublicProfilePage: React.FC = () => {
 
         {loadMoreError && (
           <div className="alert alert-danger mt-3 text-center" role="alert">
-            Could not load more videos: {loadMoreError}
+            {loadMoreError}
           </div>
         )}
 
         {hasMore && (
           <div className="text-center mt-4">
             <button type="button" className="btn btn-soft" onClick={() => void loadMore()} disabled={loadingMore}>
-              {loadingMore ? 'Loading...' : 'Load more'}
+              {loadingMore ? t('publicProfile.loadingMore') : t('publicProfile.loadMore')}
             </button>
           </div>
         )}

@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
+import { translateError } from '../i18n/errors';
 import type { Comment, CommentLikeResponse, CommentsPage } from '../types/comment';
 import { authService } from '../services/authService';
 import { getEnv } from '../utils/Env';
@@ -71,7 +72,7 @@ export function useComments(videoId: number | string | undefined): UseCommentsRe
         setTotalPages(res.data.totalPages);
         setTotalElements(res.data.totalElements);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load comments');
+        setError(translateError(err, 'comments.errors.load'));
       } finally {
         setLoading(false);
       }

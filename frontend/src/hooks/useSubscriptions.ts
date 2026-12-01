@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import { Channel } from '../types/user';
 import { VideoSummary } from '../types/video';
 import { userService } from '../services/userService';
@@ -49,7 +50,7 @@ export const useSubscriptions = (): UseSubscriptionsResult => {
       setHasMore(!firstPage.last);
       nextPage.current = 1;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load subscriptions');
+      setError(translateError(err, 'errors.load.subscriptions'));
     } finally {
       setLoading(false);
     }
@@ -73,7 +74,7 @@ export const useSubscriptions = (): UseSubscriptionsResult => {
       setTotalVideos(page.totalElements);
       setHasMore(!page.last);
     } catch (err) {
-      setLoadMoreError(err instanceof Error ? err.message : 'Failed to load more videos');
+      setLoadMoreError(translateError(err, 'errors.load.moreVideos'));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { translateError } from '../i18n/errors';
 import axios from 'axios';
-import { extractErrorMessage, playlistService } from '../services/playlistService';
+import { playlistService } from '../services/playlistService';
 import type { PlaylistDetail } from '../types/playlist';
 
 interface UsePlaylistDetailResult {
@@ -47,7 +48,7 @@ export const usePlaylistDetail = (idParam: string | undefined): UsePlaylistDetai
       } else if (axios.isAxiosError(err) && err.response?.status === 403) {
         setForbidden(true);
       } else {
-        setError(extractErrorMessage(err, 'Failed to load playlist'));
+        setError(translateError(err, 'errors.load.playlist'));
       }
     } finally {
       setLoading(false);

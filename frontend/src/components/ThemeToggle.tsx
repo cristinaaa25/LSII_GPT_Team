@@ -1,10 +1,12 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../hooks/useTheme';
 
 /** Header button that switches between the light and dark theme. */
 const ThemeToggle: React.FC = () => {
+  const { t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
-  const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  const label = theme === 'dark' ? t('theme.toLight') : t('theme.toDark');
 
   return (
     <button type="button" className="pt-icon-btn" onClick={toggleTheme} aria-label={label} title={label}>
