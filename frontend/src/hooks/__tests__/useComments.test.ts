@@ -226,6 +226,101 @@ describe('useComments hook', () => {
     expect(result.current.comments).toHaveLength(1);
   });
 
+  describe('offset pagination after posting or deleting', () => {
+    // A server with 25 root comments (ids 1..25, newest first), answering page/size like the backend
+    let server: Comment[];
+    const root = (id: number): Comment => ({ ...sampleComment, id, text: `Comment ${id}`, replies: [] });
+    const serve = (url: string) => {
+      const params = new URL(url, 'http://localhost').searchParams;
+      const page = Number(params.get('page'));
+      const size = Number(params.get('size'));
+      const content = server.slice(page * size, (page + 1) * size);
+      const totalPages = Math.ceil(server.length / size);
+      return Promise.resolve({
+        data: { content, page, size, totalElements: server.length, totalPages, last: page >= totalPages - 1 },
+      });
+    };
+
+    beforeEach(() => {
+      server = Array.from({ length: 25 }, (_, i) => root(25 - i));
+      mockedGet.mockImplementation(serve);
+      mockedDelete.mockImplementation((url: string) => {
+        const id = Number(url.split('/').pop());
+        server = server.filter((c) => c.id !== id);
+        return Promise.resolve({ data: {} });
+      });
+    });
+
+    it('does not skip the comment that moves back after deleting one', async () => {
+      const { result } = renderHook(() => useComments(42));
+      await waitFor(() => expect(result.current.comments).toHaveLength(10));
+
+      await act(async () => {
+        await result.current.deleteComment(20);
+      });
+      await act(async () => {
+        await result.current.loadMore();
+      });
+
+      // 25 - 1 deleted: all of 25..6 except 20, in order, nothing skipped or repeated
+      const expected = Array.from({ length: 20 }, (_, i) => 25 - i).filter((id) => id !== 20);
+      expected.push(5);
+      expect(result.current.comments.map((c) => c.id)).toEqual(expected);
+
+      await act(async () => {
+        await result.current.loadMore();
+      });
+      expect(result.current.comments.map((c) => c.id)).toEqual(
+        Array.from({ length: 24 }, (_, i) => 25 - i)
+          .filter((id) => id !== 20)
+          .concat(1)
+      );
+      expect(result.current.hasMore).toBe(false);
+    });
+
+    it('fills a gap larger than a page after many deletions', async () => {
+      const { result } = renderHook(() => useComments(42));
+      await waitFor(() => expect(result.current.comments).toHaveLength(10));
+
+      for (const id of [25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15]) {
+        await act(async () => {
+          await result.current.deleteComment(id);
+        });
+      }
+      expect(result.current.comments).toHaveLength(0);
+
+      await act(async () => {
+        await result.current.loadMore();
+      });
+      expect(result.current.comments.map((c) => c.id)).toEqual(Array.from({ length: 14 }, (_, i) => 14 - i));
+    });
+
+    it('needs no extra request when posts and deletions cancel out', async () => {
+      mockedPost.mockImplementation((_url: string, body: { text: string }) => {
+        const created = { ...root(100), text: body.text };
+        server = [created, ...server];
+        return Promise.resolve({ data: created });
+      });
+      const { result } = renderHook(() => useComments(42));
+      await waitFor(() => expect(result.current.comments).toHaveLength(10));
+
+      await act(async () => {
+        await result.current.addComment('New');
+      });
+      await act(async () => {
+        await result.current.deleteComment(18);
+      });
+      mockedGet.mockClear();
+      await act(async () => {
+        await result.current.loadMore();
+      });
+
+      expect(mockedGet).toHaveBeenCalledTimes(1);
+      const ids = result.current.comments.map((c) => c.id);
+      expect(ids).toEqual([100, ...Array.from({ length: 20 }, (_, i) => 25 - i).filter((id) => id !== 18)]);
+    });
+  });
+
   it('edits a root comment and updates it in the list', async () => {
     mockedGet.mockResolvedValueOnce({ data: mockPage });
     mockedPut.mockResolvedValueOnce({

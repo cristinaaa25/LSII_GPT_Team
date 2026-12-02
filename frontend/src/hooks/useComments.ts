@@ -7,6 +7,9 @@ import { getEnv } from '../utils/Env';
 import { useTranslation } from 'react-i18next';
 import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
+/** Root comments per request (offset pagination: page * size). */
+export const COMMENTS_PAGE_SIZE = 10;
+
 interface UseCommentsReturn {
   comments: Comment[];
   loading: boolean;
@@ -40,6 +43,9 @@ export function useComments(videoId: number | string | undefined): UseCommentsRe
   const [totalPages, setTotalPages] = useState<number>(0);
   const [totalElements, setTotalElements] = useState<number>(0);
   const [addedCount, setAddedCount] = useState<number>(0);
+  // Root comments deleted minus root comments posted since the first page was loaded. Deleting moves the
+  // following comments one offset back, so the first one of the next page would be skipped.
+  const removedRootsRef = useRef(0);
 
   const authContext = useContext(AuthContext);
 
@@ -56,15 +62,16 @@ export function useComments(videoId: number | string | undefined): UseCommentsRe
       }
       if (!append) {
         setLoading(true);
+        removedRootsRef.current = 0;
       }
       setError(null);
       try {
         const res = await axios.get<CommentsPage>(
-          `${getEnv().API_BASE_URL}/videos/${videoId}/comments?page=${targetPage}&size=10`,
+          `${getEnv().API_BASE_URL}/videos/${videoId}/comments?page=${targetPage}&size=${COMMENTS_PAGE_SIZE}`,
           { headers: getAuthHeaders() }
         );
         if (append) {
-          // Offset pagination shifts after posting a comment, so skip roots that are already shown
+          // Offset pagination shifts after posting or deleting, so skip roots that are already shown
           setComments((prev) => {
             const shown = new Set(prev.map((c) => c.id));
             return [...prev, ...res.data.content.filter((c) => !shown.has(c.id))];
@@ -90,6 +97,16 @@ export function useComments(videoId: number | string | undefined): UseCommentsRe
 
   const loadMore = useCallback(async () => {
     if (page < totalPages - 1) {
+      // After deleting k roots the next page starts k comments later: read again the page(s) those k comments
+      // moved back into (already shown ones are skipped), then the next page
+      const shift = removedRootsRef.current;
+      if (shift > 0) {
+        const firstShifted = Math.max(0, Math.floor(((page + 1) * COMMENTS_PAGE_SIZE - shift) / COMMENTS_PAGE_SIZE));
+        for (let p = firstShifted; p <= page; p++) {
+          await fetchComments(p, true);
+        }
+        removedRootsRef.current = 0;
+      }
       await fetchComments(page + 1, true);
     }
   }, [fetchComments, page, totalPages]);
@@ -107,6 +124,7 @@ export function useComments(videoId: number | string | undefined): UseCommentsRe
         { headers: getAuthHeaders() }
       );
       setComments((prev) => [res.data, ...prev]);
+      removedRootsRef.current -= 1;
       setTotalElements((prev) => prev + 1);
       setAddedCount((prev) => prev + 1);
       return res.data;
@@ -176,6 +194,7 @@ export function useComments(videoId: number | string | undefined): UseCommentsRe
       // (StrictMode does in development), which would subtract the counters twice.
       const root = commentsRef.current.find((c) => c.id === commentId);
       const removedCount = root ? 1 + (root.replies ? root.replies.length : 0) : 1;
+      if (root) removedRootsRef.current += 1;
 
       setComments((prev) =>
         root
