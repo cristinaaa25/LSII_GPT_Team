@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { videoService } from '../services/videoService';
 import Icon from './Icon';
 import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
+import { translateCategory } from '../i18n/labels';
 
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100MB
 
@@ -227,7 +228,7 @@ export const UploadPage: React.FC = () => {
                   <option value="">{t('upload.selectCategory')}</option>
                   {CATEGORIES.map((value) => (
                     <option key={value} value={value}>
-                      {t(`upload.categories.${value}`)}
+                      {translateCategory(value)}
                     </option>
                   ))}
                 </select>
