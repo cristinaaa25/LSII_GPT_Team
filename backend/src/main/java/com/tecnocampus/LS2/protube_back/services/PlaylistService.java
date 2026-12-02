@@ -1,7 +1,6 @@
 package com.tecnocampus.LS2.protube_back.services;
 
 import com.tecnocampus.LS2.protube_back.domain.Playlist;
-import com.tecnocampus.LS2.protube_back.domain.PlaylistVideo;
 import com.tecnocampus.LS2.protube_back.domain.User;
 import com.tecnocampus.LS2.protube_back.domain.Video;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistDetailDto;
@@ -19,6 +18,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -61,7 +61,8 @@ public class PlaylistService {
     public List<PlaylistSummaryDto> getMyPlaylists(String username, Long videoId) {
         User owner = requireUser(username);
         if (playlistRepository.findByOwnerIdAndName(owner.getId(), WATCH_LATER_NAME).isEmpty()) {
-            playlistRepository.saveAndFlush(new Playlist(owner, WATCH_LATER_NAME));
+            // Insert-if-absent: two concurrent first requests must not fail with 409
+            playlistRepository.insertIfAbsent(owner.getId(), WATCH_LATER_NAME, Instant.now());
         }
 
         List<Playlist> all = playlistRepository.findByOwnerIdOrderByCreatedAtAscIdAsc(owner.getId());
@@ -142,9 +143,8 @@ public class PlaylistService {
         User owner = requireUser(username);
         Playlist playlist = requireOwnedPlaylist(playlistId, owner);
         Video video = requireVideo(videoId);
-        if (!playlistVideoRepository.existsByPlaylistIdAndVideoId(playlist.getId(), video.getId())) {
-            playlistVideoRepository.saveAndFlush(new PlaylistVideo(playlist, video));
-        }
+        // Insert-if-absent: adding the same video twice (even concurrently) is a no-op, never a 409
+        playlistVideoRepository.insertIfAbsent(playlist.getId(), video.getId(), Instant.now());
         long count = playlistVideoRepository.countByPlaylistId(playlist.getId());
         return toSummary(playlist, count, true);
     }
