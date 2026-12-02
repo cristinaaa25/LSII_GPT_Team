@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
+import { msg, renderMessage, type Message } from '../i18n/messages';
 
 interface Props {
   id: string;
@@ -16,17 +17,18 @@ interface Props {
 const TagListEditor: React.FC<Props> = ({ id, label, values, onChange, maxItems, maxLength, placeholder }) => {
   const { t } = useTranslation();
   const [draft, setDraft] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
 
   const addDraft = () => {
     const value = draft.trim();
     if (!value) return;
     if (values.some((v) => v.toLowerCase() === value.toLowerCase())) {
-      setError(t('tagEditor.duplicate', { value }));
+      setError(msg('tagEditor.duplicate', { value }));
       return;
     }
     if (values.length >= maxItems) {
-      setError(t('tagEditor.max', { max: maxItems }));
+      setError(msg('tagEditor.max', { max: maxItems }));
       return;
     }
     onChange([...values, value]);

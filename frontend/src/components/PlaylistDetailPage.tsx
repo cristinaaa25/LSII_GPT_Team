@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { usePlaylistDetail } from '../hooks/usePlaylistDetail';
-import { translateError } from '../i18n/errors';
 import { formatTimeAgo } from '../utils/format';
 import VideoCard from './VideoCard';
 import Skeleton from './Skeleton';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 /** Protected page showing a private playlist's videos (newest added first) and remove controls. */
 export const PlaylistDetailPage: React.FC = () => {
@@ -19,7 +19,8 @@ export const PlaylistDetailPage: React.FC = () => {
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [renaming, setRenaming] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionErrorMessage, setActionError] = useState<Message | null>(null);
+  const actionError = renderMessage(actionErrorMessage);
   const [removingIds, setRemovingIds] = useState<Set<number>>(new Set());
 
   const handleStartRename = () => {
@@ -33,7 +34,7 @@ export const PlaylistDetailPage: React.FC = () => {
     event.preventDefault();
     const trimmed = editName.trim();
     if (!trimmed) {
-      setActionError(t('playlists.nameRequired'));
+      setActionError(msg('playlists.nameRequired'));
       return;
     }
     setRenaming(true);
@@ -42,7 +43,7 @@ export const PlaylistDetailPage: React.FC = () => {
       await renamePlaylist(trimmed);
       setEditing(false);
     } catch (err) {
-      setActionError(translateError(err, 'playlists.errors.rename'));
+      setActionError(errorMsg(err, 'playlists.errors.rename'));
     } finally {
       setRenaming(false);
     }
@@ -55,7 +56,7 @@ export const PlaylistDetailPage: React.FC = () => {
     try {
       await removeVideo(videoId);
     } catch (err) {
-      setActionError(translateError(err, 'playlists.errors.removeVideo'));
+      setActionError(errorMsg(err, 'playlists.errors.removeVideo'));
     } finally {
       setRemovingIds((prev) => {
         const next = new Set(prev);

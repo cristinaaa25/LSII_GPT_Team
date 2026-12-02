@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import i18n from '../../i18n';
 import { useCategories } from '../useCategories';
 import { videoService } from '../../services/videoService';
 
@@ -41,6 +42,23 @@ describe('useCategories', () => {
 
     expect(result.current.categories).toEqual([]);
     expect(result.current.error).toBe('Failed to load categories');
+  });
+
+  it('translates an error already shown again when the language changes', async () => {
+    mockedVideoService.getCategories.mockRejectedValueOnce(new Error('Network error'));
+    const { result } = renderHook(() => useCategories());
+    await waitFor(() => expect(result.current.error).toBe('Failed to load categories'));
+
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('es');
+      });
+      expect(result.current.error).toBe('No se han podido cargar las categorías');
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
   });
 
   it('allows refreshing categories', async () => {

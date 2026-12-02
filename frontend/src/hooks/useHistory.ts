@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import { HistoryVideo } from '../types/video';
 import { userService } from '../services/userService';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 export const HISTORY_PAGE_SIZE = 12;
 
@@ -23,15 +24,20 @@ interface UseHistoryResult {
 
 /** Watch history page data: paginated distinct watched videos and clear-history action. */
 export const useHistory = (): UseHistoryResult => {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [videos, setVideos] = useState<HistoryVideo[]>([]);
   const [totalVideos, setTotalVideos] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [loadMoreErrorMessage, setLoadMoreError] = useState<Message | null>(null);
+  const loadMoreError = renderMessage(loadMoreErrorMessage);
   const [clearing, setClearing] = useState(false);
-  const [clearError, setClearError] = useState<string | null>(null);
+  const [clearErrorMessage, setClearError] = useState<Message | null>(null);
+  const clearError = renderMessage(clearErrorMessage);
 
   const nextPage = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -49,7 +55,7 @@ export const useHistory = (): UseHistoryResult => {
       setHasMore(!firstPage.last);
       nextPage.current = 1;
     } catch (err) {
-      setError(translateError(err, 'errors.load.history'));
+      setError(errorMsg(err, 'errors.load.history'));
     } finally {
       setLoading(false);
     }
@@ -73,7 +79,7 @@ export const useHistory = (): UseHistoryResult => {
       setTotalVideos(page.totalElements);
       setHasMore(!page.last);
     } catch (err) {
-      setLoadMoreError(translateError(err, 'errors.load.moreHistory'));
+      setLoadMoreError(errorMsg(err, 'errors.load.moreHistory'));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
@@ -96,7 +102,7 @@ export const useHistory = (): UseHistoryResult => {
       nextPage.current = 1;
       return true;
     } catch (err) {
-      setClearError(translateError(err, 'errors.load.clearHistory'));
+      setClearError(errorMsg(err, 'errors.load.clearHistory'));
       return false;
     } finally {
       clearingRef.current = false;

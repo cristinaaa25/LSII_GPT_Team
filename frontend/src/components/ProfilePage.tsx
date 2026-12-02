@@ -4,10 +4,10 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import Avatar from './Avatar';
-import { translateError } from '../i18n/errors';
 import { userService } from '../services/userService';
 import { resolveAvatarUrl } from '../utils/format';
 import Icon from './Icon';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const ALLOWED_EXTS = ['.png', '.jpg', '.jpeg', '.webp'];
@@ -23,10 +23,14 @@ export const ProfilePage: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
-  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileErrorMessage, setProfileError] = useState<Message | null>(null);
+
+  const profileError = renderMessage(profileErrorMessage);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
-  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarErrorMessage, setAvatarError] = useState<Message | null>(null);
+
+  const avatarError = renderMessage(avatarErrorMessage);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   useEffect(() => {
@@ -45,11 +49,11 @@ export const ProfilePage: React.FC = () => {
     setProfileError(null);
 
     if (displayName.length > 100) {
-      setProfileError(t('profile.errors.displayNameTooLong'));
+      setProfileError(msg('profile.errors.displayNameTooLong'));
       return;
     }
     if (description.length > 2000) {
-      setProfileError(t('profile.errors.descriptionTooLong'));
+      setProfileError(msg('profile.errors.descriptionTooLong'));
       return;
     }
 
@@ -64,7 +68,7 @@ export const ProfilePage: React.FC = () => {
       }
       showToast(t('profile.updated'));
     } catch (err: unknown) {
-      setProfileError(translateError(err, 'profile.errors.update'));
+      setProfileError(errorMsg(err, 'profile.errors.update'));
     } finally {
       setIsSavingProfile(false);
     }
@@ -82,7 +86,7 @@ export const ProfilePage: React.FC = () => {
     const extMatch = ALLOWED_EXTS.some((ext) => file.name.toLowerCase().endsWith(ext));
     const typeMatch = ALLOWED_TYPES.includes(file.type.toLowerCase());
     if (!extMatch && !typeMatch) {
-      setAvatarError(t('profile.errors.imageType'));
+      setAvatarError(msg('profile.errors.imageType'));
       e.target.value = '';
       setSelectedFile(null);
       setAvatarPreview(null);
@@ -90,7 +94,7 @@ export const ProfilePage: React.FC = () => {
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      setAvatarError(t('profile.errors.imageSize'));
+      setAvatarError(msg('profile.errors.imageSize'));
       e.target.value = '';
       setSelectedFile(null);
       setAvatarPreview(null);
@@ -104,7 +108,7 @@ export const ProfilePage: React.FC = () => {
   const handleAvatarUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile) {
-      setAvatarError(t('profile.errors.noFile'));
+      setAvatarError(msg('profile.errors.noFile'));
       return;
     }
 
@@ -121,7 +125,7 @@ export const ProfilePage: React.FC = () => {
       setAvatarPreview(null);
     } catch (err: unknown) {
       // Known 400 messages (invalid image, too big) become translated texts
-      setAvatarError(translateError(err, 'profile.errors.avatar'));
+      setAvatarError(errorMsg(err, 'profile.errors.avatar'));
     } finally {
       setIsUploadingAvatar(false);
     }

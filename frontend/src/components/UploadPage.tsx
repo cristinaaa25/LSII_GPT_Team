@@ -2,19 +2,20 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { videoService } from '../services/videoService';
-import { translateError } from '../i18n/errors';
 import Icon from './Icon';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100MB
 
 /** Values sent to the backend; only their labels are translated. */
 const CATEGORIES = ['Gaming', 'Music', 'Education', 'Entertainment', 'Sports', 'News', 'Technology', 'Other'];
 
+// Untranslated messages: translated at render so they follow language changes
 interface FormErrors {
-  file?: string;
-  title?: string;
-  description?: string;
-  thumbnail?: string;
+  file?: Message;
+  title?: Message;
+  description?: Message;
+  thumbnail?: Message;
 }
 
 export const UploadPage: React.FC = () => {
@@ -29,7 +30,8 @@ export const UploadPage: React.FC = () => {
   const [thumbnail, setThumbnail] = useState<File | null>(null);
 
   const [errors, setErrors] = useState<FormErrors>({});
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverErrorMessage, setServerError] = useState<Message | null>(null);
+  const serverError = renderMessage(serverErrorMessage);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
@@ -53,30 +55,30 @@ export const UploadPage: React.FC = () => {
     const newErrors: FormErrors = {};
 
     if (!file) {
-      newErrors.file = t('upload.errors.fileRequired');
+      newErrors.file = msg('upload.errors.fileRequired');
     } else {
       const isMp4Type = file.type === 'video/mp4';
       const isMp4Ext = file.name.toLowerCase().endsWith('.mp4');
       if (!isMp4Type && !isMp4Ext) {
-        newErrors.file = t('upload.errors.fileType');
+        newErrors.file = msg('upload.errors.fileType');
       } else if (file.size > MAX_FILE_SIZE_BYTES) {
-        newErrors.file = t('upload.errors.fileSize');
+        newErrors.file = msg('upload.errors.fileSize');
       }
     }
 
     if (!title.trim()) {
-      newErrors.title = t('upload.errors.titleRequired');
+      newErrors.title = msg('upload.errors.titleRequired');
     } else if (title.trim().length > 255) {
-      newErrors.title = t('upload.errors.titleTooLong');
+      newErrors.title = msg('upload.errors.titleTooLong');
     }
 
     if (!description.trim()) {
-      newErrors.description = t('upload.errors.descriptionRequired');
+      newErrors.description = msg('upload.errors.descriptionRequired');
     }
 
     if (thumbnail) {
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(thumbnail.type)) {
-        newErrors.thumbnail = t('upload.errors.thumbnailType');
+        newErrors.thumbnail = msg('upload.errors.thumbnailType');
       }
     }
 
@@ -117,7 +119,7 @@ export const UploadPage: React.FC = () => {
     } catch (err: unknown) {
       setUploading(false);
       // Known 400/413 messages (invalid file type, title too long, file too big...) name the field to fix
-      setServerError(translateError(err, 'upload.failed'));
+      setServerError(errorMsg(err, 'upload.failed'));
     }
   };
 
@@ -149,7 +151,7 @@ export const UploadPage: React.FC = () => {
                   disabled={uploading}
                 />
                 <div className="form-text">{t('upload.videoFileHelp')}</div>
-                {errors.file && <div className="invalid-feedback d-block">{errors.file}</div>}
+                {errors.file && <div className="invalid-feedback d-block">{renderMessage(errors.file)}</div>}
               </div>
 
               <div className="mb-3">
@@ -169,7 +171,7 @@ export const UploadPage: React.FC = () => {
                   }}
                   disabled={uploading}
                 />
-                {errors.title && <div className="invalid-feedback d-block">{errors.title}</div>}
+                {errors.title && <div className="invalid-feedback d-block">{renderMessage(errors.title)}</div>}
               </div>
 
               <div className="mb-3">
@@ -189,7 +191,9 @@ export const UploadPage: React.FC = () => {
                   }}
                   disabled={uploading}
                 />
-                {errors.description && <div className="invalid-feedback d-block">{errors.description}</div>}
+                {errors.description && (
+                  <div className="invalid-feedback d-block">{renderMessage(errors.description)}</div>
+                )}
               </div>
 
               <div className="mb-3">
@@ -243,7 +247,7 @@ export const UploadPage: React.FC = () => {
                   disabled={uploading}
                 />
                 <div className="form-text">{t('upload.thumbnailHelp')}</div>
-                {errors.thumbnail && <div className="invalid-feedback d-block">{errors.thumbnail}</div>}
+                {errors.thumbnail && <div className="invalid-feedback d-block">{renderMessage(errors.thumbnail)}</div>}
               </div>
 
               {uploading && (

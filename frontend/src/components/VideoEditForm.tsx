@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import TagListEditor from './TagListEditor';
 import { videoService } from '../services/videoService';
 import type { VideoDetail } from '../types/video';
-import { translateError } from '../i18n/errors';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 import Icon from './Icon';
 
 // Same limits as the backend VideoUpdateRequestDto
@@ -21,8 +21,8 @@ interface Props {
 }
 
 // Known 400 messages (title too long, too many tags...) name the field; 403 explains who can edit
-const errorMessage = (err: unknown): string =>
-  translateError(err, 'videoEdit.failed', { byStatus: { 403: 'videoEdit.forbidden' } });
+const errorMessage = (err: unknown): Message =>
+  errorMsg(err, 'videoEdit.failed', { byStatus: { 403: 'videoEdit.forbidden' } });
 
 const VideoEditForm: React.FC<Props> = ({ video, onSaved, onCancel }) => {
   const { t } = useTranslation();
@@ -30,13 +30,15 @@ const VideoEditForm: React.FC<Props> = ({ video, onSaved, onCancel }) => {
   const [description, setDescription] = useState(video.description ?? '');
   const [tags, setTags] = useState<string[]>(video.tags ?? []);
   const [categories, setCategories] = useState<string[]>(video.categories ?? []);
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [validationMessage, setValidationError] = useState<Message | null>(null);
+  const validationError = renderMessage(validationMessage);
+  const [serverMessage, setServerError] = useState<Message | null>(null);
+  const serverError = renderMessage(serverMessage);
   const [saving, setSaving] = useState(false);
 
-  const validate = (): string | null => {
-    if (!title.trim()) return t('videoEdit.titleRequired');
-    if (!description.trim()) return t('videoEdit.descriptionRequired');
+  const validate = (): Message | null => {
+    if (!title.trim()) return msg('videoEdit.titleRequired');
+    if (!description.trim()) return msg('videoEdit.descriptionRequired');
     return null;
   };
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import type { CategoryCount } from '../types/video';
 import { videoService } from '../services/videoService';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 export interface UseCategoriesResult {
   categories: CategoryCount[];
@@ -11,9 +12,12 @@ export interface UseCategoriesResult {
 }
 
 export function useCategories(enabled = true): UseCategoriesResult {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [categories, setCategories] = useState<CategoryCount[]>([]);
   const [loading, setLoading] = useState(enabled);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
 
   const fetchCategories = useCallback(async () => {
     if (!enabled) return;
@@ -23,7 +27,7 @@ export function useCategories(enabled = true): UseCategoriesResult {
       const data = await videoService.getCategories();
       setCategories(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(translateError(err, 'errors.load.categories'));
+      setError(errorMsg(err, 'errors.load.categories'));
     } finally {
       setLoading(false);
     }

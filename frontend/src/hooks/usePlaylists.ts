@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import { playlistService } from '../services/playlistService';
 import type { PlaylistSummary } from '../types/playlist';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 interface UsePlaylistsResult {
   playlists: PlaylistSummary[];
@@ -15,9 +16,12 @@ interface UsePlaylistsResult {
 
 /** Current user's playlists ("Watch later" first) with create, rename, and delete actions. */
 export const usePlaylists = (): UsePlaylistsResult => {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -26,7 +30,7 @@ export const usePlaylists = (): UsePlaylistsResult => {
       const data = await playlistService.getMyPlaylists();
       setPlaylists(data);
     } catch (err) {
-      setError(translateError(err, 'errors.load.playlists'));
+      setError(errorMsg(err, 'errors.load.playlists'));
     } finally {
       setLoading(false);
     }

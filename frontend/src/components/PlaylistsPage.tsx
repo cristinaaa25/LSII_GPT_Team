@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { usePlaylists } from '../hooks/usePlaylists';
-import { translateError } from '../i18n/errors';
 import type { PlaylistSummary } from '../types/playlist';
 import Skeleton from './Skeleton';
 import Icon from './Icon';
 import EmptyState from './EmptyState';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 /** Protected page listing the user's private playlists ("Watch later" first) with create/rename/delete. */
 export const PlaylistsPage: React.FC = () => {
@@ -15,12 +15,14 @@ export const PlaylistsPage: React.FC = () => {
 
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [createErrorMessage, setCreateError] = useState<Message | null>(null);
+  const createError = renderMessage(createErrorMessage);
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState('');
   const [renaming, setRenaming] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionErrorMessage, setActionError] = useState<Message | null>(null);
+  const actionError = renderMessage(actionErrorMessage);
 
   const [deleteTarget, setDeleteTarget] = useState<PlaylistSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -29,7 +31,7 @@ export const PlaylistsPage: React.FC = () => {
     event.preventDefault();
     const trimmed = newName.trim();
     if (!trimmed) {
-      setCreateError(t('playlists.nameRequired'));
+      setCreateError(msg('playlists.nameRequired'));
       return;
     }
     setCreating(true);
@@ -38,7 +40,7 @@ export const PlaylistsPage: React.FC = () => {
       await createPlaylist(trimmed);
       setNewName('');
     } catch (err) {
-      setCreateError(translateError(err, 'playlists.errors.create'));
+      setCreateError(errorMsg(err, 'playlists.errors.create'));
     } finally {
       setCreating(false);
     }
@@ -54,7 +56,7 @@ export const PlaylistsPage: React.FC = () => {
     event.preventDefault();
     const trimmed = editName.trim();
     if (!trimmed) {
-      setActionError(t('playlists.nameRequired'));
+      setActionError(msg('playlists.nameRequired'));
       return;
     }
     setRenaming(true);
@@ -63,7 +65,7 @@ export const PlaylistsPage: React.FC = () => {
       await renamePlaylist(id, trimmed);
       setEditingId(null);
     } catch (err) {
-      setActionError(translateError(err, 'playlists.errors.rename'));
+      setActionError(errorMsg(err, 'playlists.errors.rename'));
     } finally {
       setRenaming(false);
     }
@@ -77,7 +79,7 @@ export const PlaylistsPage: React.FC = () => {
       await deletePlaylist(deleteTarget.id);
       setDeleteTarget(null);
     } catch (err) {
-      setActionError(translateError(err, 'playlists.errors.delete'));
+      setActionError(errorMsg(err, 'playlists.errors.delete'));
     } finally {
       setDeleting(false);
     }

@@ -2,10 +2,10 @@ import React, { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { translateError } from '../i18n/errors';
 import { userService } from '../services/userService';
 import { SubscriptionStatus } from '../types/user';
 import Icon from './Icon';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 interface Props {
   /** Username of the channel. */
@@ -26,7 +26,8 @@ export const SubscribeButton: React.FC<Props> = ({ channel, subscribed, onChange
   const currentUser = useContext(AuthContext)?.user ?? null;
   const location = useLocation();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
 
   useEffect(() => {
     setError(null);
@@ -53,7 +54,7 @@ export const SubscribeButton: React.FC<Props> = ({ channel, subscribed, onChange
     try {
       onChange(subscribed ? await userService.unsubscribe(channel) : await userService.subscribe(channel));
     } catch (err) {
-      setError(translateError(err, 'subscribe.failed'));
+      setError(errorMsg(err, 'subscribe.failed'));
     } finally {
       setSaving(false);
     }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import axios from 'axios';
 import { SubscriptionStatus, UserProfile } from '../types/user';
 import { VideoSummary } from '../types/video';
 import { userService } from '../services/userService';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 export const PROFILE_VIDEOS_PAGE_SIZE = 12;
 
@@ -26,15 +27,19 @@ interface UsePublicProfileResult {
 }
 
 export const usePublicProfile = (username: string | undefined): UsePublicProfileResult => {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
   const [notFound, setNotFound] = useState<boolean>(false);
   const [videos, setVideos] = useState<VideoSummary[]>([]);
   const [totalVideos, setTotalVideos] = useState<number>(0);
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [loadMoreErrorMessage, setLoadMoreError] = useState<Message | null>(null);
+  const loadMoreError = renderMessage(loadMoreErrorMessage);
   // Next page to request; a ref so a second click while loading cannot ask for the same page twice
   const nextPage = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -67,7 +72,7 @@ export const usePublicProfile = (username: string | undefined): UsePublicProfile
       if (axios.isAxiosError(err) && err.response?.status === 404) {
         setNotFound(true);
       } else {
-        setError(translateError(err, 'errors.load.profile'));
+        setError(errorMsg(err, 'errors.load.profile'));
       }
     } finally {
       setLoading(false);
@@ -92,7 +97,7 @@ export const usePublicProfile = (username: string | undefined): UsePublicProfile
       setTotalVideos(page.totalElements);
       setHasMore(!page.last);
     } catch (err) {
-      setLoadMoreError(translateError(err, 'errors.load.moreVideos'));
+      setLoadMoreError(errorMsg(err, 'errors.load.moreVideos'));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
