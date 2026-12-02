@@ -761,6 +761,18 @@ textarea.form-control {
   font-weight: 600;
 }
 
+/* The current language is shown with bold text and a check, not with the filled "selected" background */
+.pt-language-item[aria-checked='true'] {
+  color: var(--bs-dropdown-link-color);
+  background-color: transparent;
+}
+
+.pt-language-item[aria-checked='true']:hover,
+.pt-language-item[aria-checked='true']:focus-visible {
+  color: var(--bs-dropdown-link-hover-color);
+  background-color: var(--bs-dropdown-link-hover-bg);
+}
+
 .pt-language-name {
   flex: 1 1 auto;
 }
@@ -986,7 +998,7 @@ textarea.form-control {
 }
 
 .pt-card:hover,
-.pt-card:focus-within {
+.pt-card:has(:focus-visible) {
   transform: translateY(-4px);
   box-shadow: var(--pt-shadow-lg) !important;
 }
@@ -1464,7 +1476,7 @@ video {
   }
 
   .pt-card:hover,
-  .pt-card:focus-within {
+  .pt-card:has(:focus-visible) {
     transform: none;
   }
 
