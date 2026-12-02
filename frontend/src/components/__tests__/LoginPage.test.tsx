@@ -11,6 +11,7 @@ import axios from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LoginPage from '../LoginPage';
 import { AuthProvider } from '../../context/AuthProvider';
+import i18n from '../../i18n';
 
 // Mock Axios library to intercept HTTP POST requests during testing
 jest.mock('axios', () => ({
@@ -210,6 +211,23 @@ describe('LoginPage Component Integration Test Suite', () => {
     renderLoginPageWithRouterContext('/login?error=constructor');
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('translates a validation error already shown when the language changes', async () => {
+    renderLoginPageWithRouterContext();
+    fireEvent.click(screen.getByRole('button', { name: /^Log In$/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email or username is required');
+
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('es');
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent('El correo o el nombre de usuario es obligatorio');
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
   });
 
   /**

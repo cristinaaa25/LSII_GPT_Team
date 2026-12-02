@@ -89,6 +89,7 @@ class VideoServiceTest {
                 videoViewRepository,
                 videoLikeRepository,
                 userRepository,
+                null,
                 "target/test-store/"
         );
     }
@@ -1101,7 +1102,8 @@ class VideoServiceTest {
         Files.writeString(thumbFile, "thumb content");
 
         VideoService service = new VideoService(
-                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, storePath.toString()
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
+                storePath.toString()
         );
 
         User owner = new User("alice", "alice@example.com", "pass");
@@ -1169,7 +1171,8 @@ class VideoServiceTest {
     @Test
     void deleteStoreFile_missingFile_doesNotThrow(@TempDir Path tempDir) {
         VideoService service = new VideoService(
-                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, tempDir.toString()
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
+                tempDir.toString()
         );
 
         service.deleteStoreFile("nonexistent.mp4");
@@ -1184,7 +1187,8 @@ class VideoServiceTest {
         Path outside = Files.writeString(tempDir.resolve("outside.txt"), "keep me");
         Path inside = Files.writeString(store.resolve("inside.mp4"), "video");
         VideoService service = new VideoService(
-                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, store.toString()
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
+                store.toString()
         );
 
         service.deleteStoreFile("../outside.txt");

@@ -12,13 +12,17 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 
 /** Private playlist owned by a single {@link User}. See V8__playlists.sql. */
 @Entity
 @Table(
         name = "playlists",
-        uniqueConstraints = @UniqueConstraint(name = "uq_playlists_owner_name", columnNames = {"owner_id", "name"})
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uq_playlists_owner_name", columnNames = {"owner_id", "name"}),
+                @UniqueConstraint(name = "uq_playlists_owner_name_key", columnNames = {"owner_id", "name_key"})
+        }
 )
 public class Playlist {
 
@@ -33,6 +37,10 @@ public class Playlist {
     @Column(name = "name", nullable = false, length = 100)
     private String name;
 
+    /** Lower-case {@link #name}: names are unique per owner ignoring case (V10). Updated with the name. */
+    @Column(name = "name_key", nullable = false, length = 130)
+    private String nameKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -41,7 +49,7 @@ public class Playlist {
 
     public Playlist(User owner, String name) {
         this.owner = owner;
-        this.name = name;
+        setName(name);
         this.createdAt = Instant.now();
     }
 
@@ -67,6 +75,16 @@ public class Playlist {
 
     public void setName(String name) {
         this.name = name;
+        this.nameKey = keyOf(name);
+    }
+
+    public String getNameKey() {
+        return nameKey;
+    }
+
+    /** Case-insensitive key of a playlist name, used for uniqueness per owner. */
+    public static String keyOf(String name) {
+        return name == null ? null : name.trim().toLowerCase(Locale.ROOT);
     }
 
     public Instant getCreatedAt() {

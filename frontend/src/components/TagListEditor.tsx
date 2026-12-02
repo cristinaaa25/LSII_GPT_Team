@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
+import { msg, renderMessage, type Message } from '../i18n/messages';
 
 interface Props {
   id: string;
@@ -10,23 +11,39 @@ interface Props {
   maxItems: number;
   maxLength: number;
   placeholder?: string;
+  /** Display label of a stored value (e.g. a translated category); the stored values are not changed. */
+  formatValue?: (value: string) => string;
 }
 
+const asIs = (value: string) => value;
+
 /** Editable list of short labels (tags, categories): add with Enter or the button, remove with ×. */
-const TagListEditor: React.FC<Props> = ({ id, label, values, onChange, maxItems, maxLength, placeholder }) => {
+const TagListEditor: React.FC<Props> = ({
+  id,
+  label,
+  values,
+  onChange,
+  maxItems,
+  maxLength,
+  placeholder,
+  formatValue = asIs,
+}) => {
   const { t } = useTranslation();
   const [draft, setDraft] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
 
   const addDraft = () => {
     const value = draft.trim();
     if (!value) return;
-    if (values.some((v) => v.toLowerCase() === value.toLowerCase())) {
-      setError(t('tagEditor.duplicate', { value }));
+    const lower = value.toLowerCase();
+    // Typing the shown label of a stored value (e.g. "Música" for "Music") is also a duplicate
+    if (values.some((v) => v.toLowerCase() === lower || formatValue(v).toLowerCase() === lower)) {
+      setError(msg('tagEditor.duplicate', { value }));
       return;
     }
     if (values.length >= maxItems) {
-      setError(t('tagEditor.max', { max: maxItems }));
+      setError(msg('tagEditor.max', { max: maxItems }));
       return;
     }
     onChange([...values, value]);
@@ -55,12 +72,12 @@ const TagListEditor: React.FC<Props> = ({ id, label, values, onChange, maxItems,
               key={`${index}-${value}`}
               className="badge bg-secondary-subtle text-secondary-emphasis d-flex align-items-center"
             >
-              <span>{value}</span>
+              <span>{formatValue(value)}</span>
               <button
                 type="button"
                 className="btn-close ms-2"
                 style={{ fontSize: '0.6rem' }}
-                aria-label={t('tagEditor.remove', { value })}
+                aria-label={t('tagEditor.remove', { value: formatValue(value) })}
                 onClick={() => onChange(values.filter((_, i) => i !== index))}
               />
             </li>

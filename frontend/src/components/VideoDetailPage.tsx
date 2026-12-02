@@ -11,7 +11,6 @@ import { AuthContext } from '../context/AuthContext';
 import { useVideoDetail } from '../hooks/useVideoDetail';
 import { useToast } from '../hooks/useToast';
 import { videoService } from '../services/videoService';
-import { translateError } from '../i18n/errors';
 import { getEnv } from '../utils/Env';
 import { formatDate, formatNumber, formatSubscribers, formatViews } from '../utils/format';
 import { SubscriptionStatus } from '../types/user';
@@ -19,6 +18,8 @@ import Icon from './Icon';
 import Avatar from './Avatar';
 import VideoPlayer from './VideoPlayer';
 import RelatedVideos from './RelatedVideos';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
+import { translateCategory } from '../i18n/labels';
 
 const resolveMediaUrl = (value: string | undefined, fallback: string): string => {
   if (!value) return `${getEnv().MEDIA_BASE_URL}/${fallback}`;
@@ -39,11 +40,13 @@ const VideoDetailPage: React.FC = () => {
   const { showToast } = useToast();
   const [userLiked, setUserLiked] = useState<boolean | null>(null);
   const [likeOffset, setLikeOffset] = useState<number>(0);
-  const [likeError, setLikeError] = useState<string | null>(null);
+  const [likeErrorMessage, setLikeError] = useState<Message | null>(null);
+  const likeError = renderMessage(likeErrorMessage);
   const [likePending, setLikePending] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteErrorMessage, setDeleteError] = useState<Message | null>(null);
+  const deleteError = renderMessage(deleteErrorMessage);
 
   useEffect(() => {
     setUserLiked(null);
@@ -76,7 +79,7 @@ const VideoDetailPage: React.FC = () => {
       setShowDeleteModal(false);
       navigate(`/users/${encodeURIComponent(video.author)}`);
     } catch (err: unknown) {
-      setDeleteError(translateError(err, 'video.errors.delete', { byStatus: { 403: 'video.errors.forbidden' } }));
+      setDeleteError(errorMsg(err, 'video.errors.delete', { byStatus: { 403: 'video.errors.forbidden' } }));
     } finally {
       setIsDeleting(false);
     }
@@ -105,7 +108,7 @@ const VideoDetailPage: React.FC = () => {
     } catch (err: unknown) {
       setUserLiked(prevLiked);
       setLikeOffset(prevOffset);
-      setLikeError(translateError(err, 'video.errors.like'));
+      setLikeError(errorMsg(err, 'video.errors.like'));
     } finally {
       setLikePending(false);
     }
@@ -237,7 +240,7 @@ const VideoDetailPage: React.FC = () => {
               <span className="text-body-secondary small me-2">{t('video.categories')}</span>
               {video.categories.map((cat) => (
                 <span key={cat} className="badge bg-primary-subtle text-primary-emphasis me-1">
-                  {cat}
+                  {translateCategory(cat)}
                 </span>
               ))}
             </div>

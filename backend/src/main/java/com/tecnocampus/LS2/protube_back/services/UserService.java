@@ -66,12 +66,6 @@ public class UserService {
         this.storeDir = storeDir != null ? storeDir : "target/test-store/";
     }
 
-    /** Public profile as seen by an anonymous visitor ({@code subscribedByMe} is always false). */
-    @Transactional(readOnly = true)
-    public UserProfileDto getPublicProfile(String username) {
-        return getPublicProfile(username, null);
-    }
-
     /**
      * Public profile as seen by {@code viewerUsername}, or by an anonymous visitor when it is null (no token, or an
      * invalid or expired one: the JWT filter then leaves the request unauthenticated).

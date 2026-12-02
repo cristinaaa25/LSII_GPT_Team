@@ -39,6 +39,34 @@ describe('Header', () => {
     expect(screen.queryByLabelText('User menu')).not.toBeInTheDocument();
   });
 
+  it('log in and register links remember the current page so logging in returns there', () => {
+    const FromProbe = () => {
+      const { pathname, state } = useLocation();
+      const from = (state as { from?: { pathname?: string; search?: string } } | null)?.from;
+      return <div>{`${pathname} from ${from?.pathname}${from?.search ?? ''}`}</div>;
+    };
+
+    render(
+      <AuthContext.Provider value={createMockAuthContext()}>
+        <MemoryRouter initialEntries={['/videos/7?t=30']}>
+          <Header />
+          <Routes>
+            <Route path="/videos/:id" element={null} />
+            <Route path="/login" element={<FromProbe />} />
+            <Route path="/register" element={<FromProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Log In' }));
+    expect(screen.getByText('/login from /videos/7?t=30')).toBeInTheDocument();
+
+    // From the login page, "Register" keeps the original page instead of pointing at /login
+    fireEvent.click(screen.getByRole('link', { name: 'Register' }));
+    expect(screen.getByText('/register from /videos/7?t=30')).toBeInTheDocument();
+  });
+
   it('renders user menu with username and avatar when authenticated', () => {
     const authContext = createMockAuthContext({
       isAuthenticated: true,
@@ -253,6 +281,24 @@ describe('Header (responsive menu, theme and logo)', () => {
     expect(screen.getByRole('link', { name: 'History' })).toBeInTheDocument();
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole('link', { name: 'History' })).not.toBeInTheDocument();
+  });
+
+  it('does not mark a user menu item as chosen when the press is released outside it', () => {
+    renderHeader();
+    fireEvent.click(screen.getByRole('button', { name: 'User menu' }));
+    const history = screen.getByRole('link', { name: 'History' });
+
+    // Press on the item, drag away and release elsewhere inside the menu: no click, so nothing is chosen
+    fireEvent.mouseDown(history);
+    fireEvent.mouseLeave(history);
+    fireEvent.mouseUp(history.closest('ul') as HTMLElement);
+
+    expect(screen.getByTestId('location').textContent).toBe('/');
+    expect(screen.getByRole('link', { name: 'History' })).toBeInTheDocument();
+    for (const item of document.querySelectorAll('.dropdown-item')) {
+      expect(item).not.toHaveClass('active');
+      expect(item).not.toHaveAttribute('aria-current');
+    }
   });
 });
 

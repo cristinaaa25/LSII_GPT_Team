@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import axios from 'axios';
 import { getEnv } from '../utils/Env';
 import type { Page, VideoSummary } from '../types/video';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 export const DEFAULT_PAGE_SIZE = 12;
 
@@ -13,11 +14,14 @@ export const DEFAULT_PAGE_SIZE = 12;
  * Changing category, sort or query restarts pagination from page 0.
  */
 export function useVideos(pageSize = DEFAULT_PAGE_SIZE, query?: string, category?: string, sort?: string) {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [videos, setVideos] = useState<VideoSummary[]>([]);
   const [nextPage, setNextPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
   const inFlight = useRef(false);
 
   const buildParams = useCallback(
@@ -61,7 +65,7 @@ export function useVideos(pageSize = DEFAULT_PAGE_SIZE, query?: string, category
         }
       } catch (e: unknown) {
         if (!ignore) {
-          setError(translateError(e, 'errors.load.videos'));
+          setError(errorMsg(e, 'errors.load.videos'));
           setLoading(false);
         }
       }
@@ -93,7 +97,7 @@ export function useVideos(pageSize = DEFAULT_PAGE_SIZE, query?: string, category
         setHasMore(!response.data.last);
       }
     } catch (e: unknown) {
-      setError(translateError(e, 'errors.load.videos'));
+      setError(errorMsg(e, 'errors.load.videos'));
     } finally {
       inFlight.current = false;
       setLoading(false);

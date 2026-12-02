@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { translateError } from '../i18n/errors';
 import GoogleLoginButton from './GoogleLoginButton';
+import { redirectFromState } from '../utils/redirect';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -11,6 +12,7 @@ export const RegisterPage: React.FC = () => {
   const { t } = useTranslation();
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -18,7 +20,9 @@ export const RegisterPage: React.FC = () => {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [description, setDescription] = useState('');
 
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+
+  const error = renderMessage(errorMessage);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -29,17 +33,17 @@ export const RegisterPage: React.FC = () => {
     const trimmedEmail = email.trim();
 
     if (!trimmedUsername || trimmedUsername.length < 3) {
-      setError(t('register.usernameTooShort'));
+      setError(msg('register.usernameTooShort'));
       return;
     }
 
     if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
-      setError(t('register.emailInvalid'));
+      setError(msg('register.emailInvalid'));
       return;
     }
 
     if (!password || password.length < 8) {
-      setError(t('register.passwordTooShort'));
+      setError(msg('register.passwordTooShort'));
       return;
     }
 
@@ -52,10 +56,10 @@ export const RegisterPage: React.FC = () => {
         avatarUrl: avatarUrl.trim() || undefined,
         description: description.trim() || undefined,
       });
-      navigate('/', { replace: true });
+      navigate(redirectFromState(location.state) ?? '/', { replace: true });
     } catch (err: unknown) {
       // Known 400/409 messages (username/email taken, invalid email...) become field-specific translated texts
-      setError(translateError(err, 'register.failed'));
+      setError(errorMsg(err, 'register.failed'));
     } finally {
       setIsLoading(false);
     }
@@ -168,7 +172,9 @@ export const RegisterPage: React.FC = () => {
 
               <div className="text-center mt-3">
                 <span className="text-muted">{t('register.haveAccount')} </span>
-                <Link to="/login">{t('register.loginLink')}</Link>
+                <Link to="/login" state={location.state}>
+                  {t('register.loginLink')}
+                </Link>
               </div>
             </div>
           </div>

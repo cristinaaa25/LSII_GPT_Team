@@ -160,6 +160,30 @@ body {
   --bs-dropdown-link-active-color: var(--pt-on-primary);
 }
 
+/*
+ * Bootstrap paints .dropdown-item on :focus and :active. A mouse press focuses the item, so pressing an option,
+ * dragging outside and releasing left it highlighted although nothing was chosen. Highlight an item only on real
+ * hover, keyboard focus (:focus-visible) or when it is the selected one (.active / aria-checked / aria-selected).
+ */
+.dropdown-item:focus:not(:focus-visible):not(:hover):not(.active):not([aria-checked='true']):not(
+    [aria-selected='true']
+  ),
+.dropdown-item:active:not(:hover):not(.active):not([aria-checked='true']):not([aria-selected='true']) {
+  color: var(--bs-dropdown-link-color);
+  background-color: transparent;
+}
+
+.dropdown-item[aria-checked='true'],
+.dropdown-item[aria-selected='true'] {
+  color: var(--bs-dropdown-link-active-color);
+  background-color: var(--bs-dropdown-link-active-bg);
+}
+
+/* Keep the keyboard focus ring inside the menu so it is not clipped by its edges */
+.dropdown-item:focus-visible {
+  outline-offset: -3px;
+}
+
 .list-group {
   --bs-list-group-bg: var(--pt-surface);
   --bs-list-group-border-color: var(--pt-border);
@@ -317,16 +341,6 @@ textarea.form-control {
 .btn-sm svg {
   width: 0.9375rem;
   height: 0.9375rem;
-}
-
-/* Square icon-only buttons are round */
-.btn.pt-btn-icon {
-  --bs-btn-padding-x: 0;
-  width: var(--pt-control-h);
-}
-
-.btn-sm.pt-btn-icon {
-  width: var(--pt-control-h-sm);
 }
 
 /* primary: filled indigo (header Upload / Register) */
@@ -747,6 +761,18 @@ textarea.form-control {
   font-weight: 600;
 }
 
+/* The current language is shown with bold text and a check, not with the filled "selected" background */
+.pt-language-item[aria-checked='true'] {
+  color: var(--bs-dropdown-link-color);
+  background-color: transparent;
+}
+
+.pt-language-item[aria-checked='true']:hover,
+.pt-language-item[aria-checked='true']:focus-visible {
+  color: var(--bs-dropdown-link-hover-color);
+  background-color: var(--bs-dropdown-link-hover-bg);
+}
+
 .pt-language-name {
   flex: 1 1 auto;
 }
@@ -972,7 +998,7 @@ textarea.form-control {
 }
 
 .pt-card:hover,
-.pt-card:focus-within {
+.pt-card:has(:focus-visible) {
   transform: translateY(-4px);
   box-shadow: var(--pt-shadow-lg) !important;
 }
@@ -1378,10 +1404,6 @@ video {
   fill: var(--pt-surface-2);
 }
 
-.pt-ill-line {
-  stroke: var(--pt-border);
-}
-
 /* ---------- Toasts ---------- */
 
 .pt-toast-container {
@@ -1454,7 +1476,7 @@ video {
   }
 
   .pt-card:hover,
-  .pt-card:focus-within {
+  .pt-card:has(:focus-visible) {
     transform: none;
   }
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import { videoService } from '../services/videoService';
 import type { VideoSummary } from '../types/video';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 interface UseRelatedVideosResult {
   videos: VideoSummary[];
@@ -10,9 +11,12 @@ interface UseRelatedVideosResult {
 }
 
 export function useRelatedVideos(videoId: number | undefined, size = 8): UseRelatedVideosResult {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [videos, setVideos] = useState<VideoSummary[]>([]);
   const [loading, setLoading] = useState<boolean>(videoId !== undefined);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
 
   useEffect(() => {
     if (videoId === undefined) {
@@ -37,7 +41,7 @@ export function useRelatedVideos(videoId: number | undefined, size = 8): UseRela
       .catch((err: unknown) => {
         if (isMounted) {
           setVideos([]);
-          setError(translateError(err, 'errors.load.relatedVideos'));
+          setError(errorMsg(err, 'errors.load.relatedVideos'));
           setLoading(false);
         }
       });

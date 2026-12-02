@@ -26,17 +26,4 @@ public record VideoDetailDto(
         boolean likedByMe,
         long authorSubscriberCount,
         boolean subscribedByMe) {
-
-    public VideoDetailDto(Long id, String title, String description, List<String> tags, List<String> categories,
-                          String author, Instant uploadDate, Long views, Long likes, Long commentCount,
-                          String videoUrl, String thumbnailUrl) {
-        this(id, title, description, tags, categories, author, uploadDate, views, likes, commentCount, videoUrl, thumbnailUrl, false);
-    }
-
-    public VideoDetailDto(Long id, String title, String description, List<String> tags, List<String> categories,
-                          String author, Instant uploadDate, Long views, Long likes, Long commentCount,
-                          String videoUrl, String thumbnailUrl, boolean likedByMe) {
-        this(id, title, description, tags, categories, author, uploadDate, views, likes, commentCount, videoUrl,
-                thumbnailUrl, likedByMe, 0L, false);
-    }
 }

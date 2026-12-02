@@ -65,6 +65,9 @@ export const Header: React.FC = () => {
   };
 
   const displayName = user ? user.displayName || user.username : '';
+  // "Log In" / "Register" remember the current page so logging in returns there (keeps it while on those pages)
+  const onAuthPage = location.pathname === '/login' || location.pathname === '/register';
+  const authLinkState = onAuthPage ? location.state : { from: location };
 
   return (
     <header className="navbar navbar-expand-lg pt-header sticky-top">
@@ -182,10 +185,10 @@ export const Header: React.FC = () => {
               </>
             ) : (
               <>
-                <Link to="/login" className="btn btn-outline-primary pt-header-btn">
+                <Link to="/login" state={authLinkState} className="btn btn-outline-primary pt-header-btn">
                   {t('header.login')}
                 </Link>
-                <Link to="/register" className="btn btn-primary pt-header-btn">
+                <Link to="/register" state={authLinkState} className="btn btn-primary pt-header-btn">
                   {t('header.register')}
                 </Link>
               </>

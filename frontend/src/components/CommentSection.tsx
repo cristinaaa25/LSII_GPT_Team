@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useComments } from '../hooks/useComments';
-import { translateError } from '../i18n/errors';
 import { formatDate, formatNumber } from '../utils/format';
 import Skeleton from './Skeleton';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
 import Avatar from './Avatar';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 export interface CommentSectionProps {
   videoId: number | undefined;
@@ -37,21 +37,25 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
 
   const [newCommentText, setNewCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitErrorMessage, setSubmitError] = useState<Message | null>(null);
+  const submitError = renderMessage(submitErrorMessage);
 
   const [replyingToId, setReplyingToId] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
   const [replySubmitting, setReplySubmitting] = useState(false);
-  const [replyError, setReplyError] = useState<string | null>(null);
+  const [replyErrorMessage, setReplyError] = useState<Message | null>(null);
+  const replyError = renderMessage(replyErrorMessage);
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editText, setEditText] = useState('');
   const [editSubmitting, setEditSubmitting] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
+  const [editErrorMessage, setEditError] = useState<Message | null>(null);
+  const editError = renderMessage(editErrorMessage);
 
   const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteErrorMessage, setDeleteError] = useState<Message | null>(null);
+  const deleteError = renderMessage(deleteErrorMessage);
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +67,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       await addComment(newCommentText.trim());
       setNewCommentText('');
     } catch (err: unknown) {
-      setSubmitError(translateError(err, 'comments.errors.post'));
+      setSubmitError(errorMsg(err, 'comments.errors.post'));
     } finally {
       setSubmitting(false);
     }
@@ -80,7 +84,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       setReplyText('');
       setReplyingToId(null);
     } catch (err: unknown) {
-      setReplyError(translateError(err, 'comments.errors.reply'));
+      setReplyError(errorMsg(err, 'comments.errors.reply'));
     } finally {
       setReplySubmitting(false);
     }
@@ -119,7 +123,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       setEditingId(null);
       setEditText('');
     } catch (err: unknown) {
-      setEditError(translateError(err, 'comments.errors.update', { byStatus: { 403: 'comments.errors.forbidden' } }));
+      setEditError(errorMsg(err, 'comments.errors.update', { byStatus: { 403: 'comments.errors.forbidden' } }));
     } finally {
       setEditSubmitting(false);
     }
@@ -145,7 +149,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       await deleteComment(deletingCommentId);
       setDeletingCommentId(null);
     } catch (err: unknown) {
-      setDeleteError(translateError(err, 'comments.errors.delete', { byStatus: { 403: 'comments.errors.forbidden' } }));
+      setDeleteError(errorMsg(err, 'comments.errors.delete', { byStatus: { 403: 'comments.errors.forbidden' } }));
     } finally {
       setDeleteSubmitting(false);
     }

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import VideoCatalog from '../VideoCatalog';
 import { videoService } from '../../services/videoService';
 import type { Page, VideoSummary } from '../../types/video';
+import i18n from '../../i18n';
 
 jest.mock('axios', () => ({ __esModule: true, default: { get: jest.fn() } }));
 const mockedGet = axios.get as jest.Mock;
@@ -238,5 +239,47 @@ describe('VideoCatalog', () => {
     expect(mockedGet).toHaveBeenCalledWith('other/videos', {
       params: { page: 0, size: 12, category: 'Music', sort: 'views' },
     });
+  });
+
+  it('translates known category chips but filters with the stored category', async () => {
+    mockedGetCategories.mockResolvedValue([
+      { name: 'Music', count: 5 },
+      { name: 'Science & Technology', count: 3 },
+      { name: 'Vaporwave', count: 1 },
+    ]);
+    mockedGet.mockResolvedValueOnce(page([1], 0, true)).mockResolvedValueOnce(page([2], 0, true));
+    await act(async () => {
+      await i18n.changeLanguage('es');
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <VideoCatalog />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('button', { name: /Música\s+5/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ciencia y tecnología\s+3/ })).toBeInTheDocument();
+    // User-defined categories have no translation and keep their text
+    expect(screen.getByRole('button', { name: /Vaporwave\s+1/ })).toBeInTheDocument();
+
+    await screen.findByRole('heading', { name: 'Video 1' });
+    fireEvent.click(screen.getByRole('button', { name: /Música\s+5/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Video 2' })).toBeInTheDocument();
+    expect(mockedGet).toHaveBeenLastCalledWith('other/videos', {
+      params: { page: 0, size: 12, category: 'Music' },
+    });
+    // The chip of the selected (stored) category stays active
+    expect(screen.getByRole('button', { name: /Música\s+5/ })).toHaveClass('btn-primary');
+
+    await act(async () => {
+      await i18n.changeLanguage('ca');
+    });
+    expect(screen.getByRole('button', { name: /Ciència i tecnologia\s+3/ })).toBeInTheDocument();
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    expect(screen.getByRole('button', { name: /Music\s+5/ })).toHaveClass('btn-primary');
   });
 });

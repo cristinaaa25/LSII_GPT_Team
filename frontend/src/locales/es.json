@@ -161,16 +161,6 @@
     "tagsPlaceholder": "p. ej. juegos, humor, tutorial (separadas por comas)",
     "category": "Categoría",
     "selectCategory": "Elige una categoría",
-    "categories": {
-      "Gaming": "Videojuegos",
-      "Music": "Música",
-      "Education": "Educación",
-      "Entertainment": "Entretenimiento",
-      "Sports": "Deportes",
-      "News": "Noticias",
-      "Technology": "Tecnología",
-      "Other": "Otros"
-    },
     "thumbnailLabel": "Miniatura (opcional)",
     "thumbnail": "Miniatura",
     "thumbnailHelp": "Opcional. Si no la añades, se generará una automáticamente.",
@@ -313,6 +303,26 @@
     "retry": "Reintentar",
     "loadingMore": "Cargando...",
     "loadMore": "Cargar más"
+  },
+  "categories": {
+    "autos-vehicles": "Motor y vehículos",
+    "comedy": "Humor",
+    "education": "Educación",
+    "entertainment": "Entretenimiento",
+    "film-animation": "Cine y animación",
+    "gaming": "Videojuegos",
+    "howto-style": "Consejos y estilo",
+    "music": "Música",
+    "news": "Noticias",
+    "news-politics": "Noticias y política",
+    "nonprofits-activism": "ONG y activismo",
+    "other": "Otros",
+    "people-blogs": "Gente y blogs",
+    "pets-animals": "Mascotas y animales",
+    "science-technology": "Ciencia y tecnología",
+    "sports": "Deportes",
+    "technology": "Tecnología",
+    "travel-events": "Viajes y eventos"
   },
   "search": {
     "resultsFor": "Resultados de \"{{query}}\"",

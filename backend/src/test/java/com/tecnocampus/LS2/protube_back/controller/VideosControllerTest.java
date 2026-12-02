@@ -183,7 +183,10 @@ class VideosControllerTest {
                 25L,
                 3L,
                 "42.mp4",
-                "42.webp");
+                "42.webp",
+                false,
+                0L,
+                false);
 
         when(videoService.getVideo(42L)).thenReturn(detail);
 
@@ -300,7 +303,10 @@ class VideosControllerTest {
                 0L,
                 0L,
                 "uuid.mp4",
-                "uuid.webp"
+                "uuid.webp",
+                false,
+                0L,
+                false
         );
 
         when(videoService.uploadVideo(any(), eq("Uploaded Video"), eq("Description of uploaded"), any(), any(), any(), eq("alice")))
@@ -338,7 +344,7 @@ class VideosControllerTest {
 
     private static VideoDetailDto updatedVideo() {
         return new VideoDetailDto(42L, "New title", "New description", List.of("cats", "funny"), List.of("Pets"),
-                "alice", Instant.parse("2026-10-25T10:00:00Z"), 5L, 1L, 2L, "42.mp4", "42.webp");
+                "alice", Instant.parse("2026-10-25T10:00:00Z"), 5L, 1L, 2L, "42.mp4", "42.webp", false, 0L, false);
     }
 
     @Test

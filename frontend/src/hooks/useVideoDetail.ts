@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import axios from 'axios';
 import type { VideoDetail } from '../types/video';
 import { getEnv } from '../utils/Env';
 import { authService } from '../services/authService';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 interface UseVideoDetailReturn {
   video: VideoDetail | null;
@@ -50,9 +51,12 @@ function markCountedInSession(videoId: string): void {
 }
 
 export function useVideoDetail(id: string | undefined): UseVideoDetailReturn {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [video, setVideo] = useState<VideoDetail | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
   const [notFound, setNotFound] = useState<boolean>(false);
   // Only the first play on each page load counts as a view (pause/resume must not inflate analytics).
   const viewRegistered = useRef(false);
@@ -91,7 +95,7 @@ export function useVideoDetail(id: string | undefined): UseVideoDetailReturn {
         if (status === 404) {
           setNotFound(true);
         } else {
-          setError(translateError(err, 'errors.load.video'));
+          setError(errorMsg(err, 'errors.load.video'));
         }
         setLoading(false);
       });

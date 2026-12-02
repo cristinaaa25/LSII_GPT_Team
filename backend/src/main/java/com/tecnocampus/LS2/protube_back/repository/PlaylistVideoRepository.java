@@ -9,18 +9,26 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
 @Repository
 public interface PlaylistVideoRepository extends JpaRepository<PlaylistVideo, PlaylistVideoId> {
 
-    @Query("""
-            SELECT COUNT(pv) > 0 FROM PlaylistVideo pv
-            WHERE pv.playlist.id = :playlistId AND pv.video.id = :videoId
-            """)
-    boolean existsByPlaylistIdAndVideoId(@Param("playlistId") Long playlistId,
-                                         @Param("videoId") Long videoId);
+    /**
+     * Adds the video to the playlist unless it is already there, so concurrent adds of the same video are
+     * idempotent instead of failing on the primary key. Works on PostgreSQL and on H2 in PostgreSQL mode.
+     *
+     * @return 1 if the video was added, 0 if it was already in the playlist
+     */
+    @Modifying
+    @Query(value = """
+            INSERT INTO playlist_videos (playlist_id, video_id, added_at) VALUES (:playlistId, :videoId, :addedAt)
+            ON CONFLICT DO NOTHING
+            """, nativeQuery = true)
+    int insertIfAbsent(@Param("playlistId") Long playlistId, @Param("videoId") Long videoId,
+                       @Param("addedAt") Instant addedAt);
 
     @Modifying
     @Query("DELETE FROM PlaylistVideo pv WHERE pv.playlist.id = :playlistId AND pv.video.id = :videoId")

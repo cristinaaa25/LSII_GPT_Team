@@ -1,7 +1,6 @@
 package com.tecnocampus.LS2.protube_back.services;
 
 import com.tecnocampus.LS2.protube_back.domain.Playlist;
-import com.tecnocampus.LS2.protube_back.domain.PlaylistVideo;
 import com.tecnocampus.LS2.protube_back.domain.User;
 import com.tecnocampus.LS2.protube_back.domain.Video;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistDetailDto;
@@ -30,7 +29,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -77,7 +78,6 @@ class PlaylistServiceTest {
     void getMyPlaylistsCreatesWatchLaterOnFirstUseAndReturnsItFirst() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
         when(playlistRepository.findByOwnerIdAndName(1L, PlaylistService.WATCH_LATER_NAME)).thenReturn(Optional.empty());
-        when(playlistRepository.saveAndFlush(any(Playlist.class))).thenReturn(watchLater);
         when(playlistRepository.findByOwnerIdOrderByCreatedAtAscIdAsc(1L))
                 .thenReturn(List.of(customList, watchLater));
         when(playlistVideoRepository.countVideosByPlaylistIds(List.of(101L, 100L)))
@@ -86,7 +86,8 @@ class PlaylistServiceTest {
 
         List<PlaylistSummaryDto> result = playlistService.getMyPlaylists("alice", 10L);
 
-        verify(playlistRepository).saveAndFlush(any(Playlist.class));
+        verify(playlistRepository).insertIfAbsent(eq(1L), eq(PlaylistService.WATCH_LATER_NAME), eq("watch later"),
+                any(Instant.class));
         assertThat(result).hasSize(2);
         assertThat(result.get(0).name()).isEqualTo("Watch later");
         assertThat(result.get(0).watchLater()).isTrue();
@@ -108,7 +109,7 @@ class PlaylistServiceTest {
 
         List<PlaylistSummaryDto> result = playlistService.getMyPlaylists("alice", null);
 
-        verify(playlistRepository, never()).saveAndFlush(any());
+        verify(playlistRepository, never()).insertIfAbsent(any(), any(), any(), any());
         assertThat(result).hasSize(1);
         assertThat(result.get(0).containsVideo()).isFalse();
     }
@@ -126,11 +127,14 @@ class PlaylistServiceTest {
         assertThatThrownBy(() -> playlistService.createPlaylist("alice", "watch later"))
                 .isInstanceOf(InvalidRequestException.class);
 
-        when(playlistRepository.existsByOwnerIdAndName(1L, "Favorites")).thenReturn(true);
+        // Duplicates are detected ignoring case
+        when(playlistRepository.existsByOwnerIdAndNameKey(1L, "favorites")).thenReturn(true);
         assertThatThrownBy(() -> playlistService.createPlaylist("alice", " Favorites "))
                 .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> playlistService.createPlaylist("alice", "FAVORITES"))
+                .isInstanceOf(ConflictException.class);
 
-        when(playlistRepository.existsByOwnerIdAndName(1L, "Study")).thenReturn(false);
+        when(playlistRepository.existsByOwnerIdAndNameKey(1L, "study")).thenReturn(false);
         Playlist study = new Playlist(alice, "Study");
         study.setId(102L);
         when(playlistRepository.saveAndFlush(any(Playlist.class))).thenReturn(study);
@@ -176,11 +180,11 @@ class PlaylistServiceTest {
         assertThatThrownBy(() -> playlistService.deletePlaylist("alice", 100L))
                 .isInstanceOf(InvalidRequestException.class);
 
-        when(playlistRepository.existsByOwnerIdAndName(1L, "Existing")).thenReturn(true);
-        assertThatThrownBy(() -> playlistService.renamePlaylist("alice", 101L, "Existing"))
+        when(playlistRepository.existsByOwnerIdAndNameKey(1L, "existing")).thenReturn(true);
+        assertThatThrownBy(() -> playlistService.renamePlaylist("alice", 101L, "EXISTING"))
                 .isInstanceOf(ConflictException.class);
 
-        when(playlistRepository.existsByOwnerIdAndName(1L, "Renamed")).thenReturn(false);
+        when(playlistRepository.existsByOwnerIdAndNameKey(1L, "renamed")).thenReturn(false);
         when(playlistRepository.saveAndFlush(customList)).thenReturn(customList);
         when(playlistVideoRepository.countByPlaylistId(101L)).thenReturn(2L);
 
@@ -202,13 +206,13 @@ class PlaylistServiceTest {
         assertThatThrownBy(() -> playlistService.addVideo("alice", 101L, 404L))
                 .isInstanceOf(NotFoundException.class);
 
-        // First add saves, second add does not save again
-        when(playlistVideoRepository.existsByPlaylistIdAndVideoId(101L, 10L)).thenReturn(false, true);
+        // Both adds go through insert-if-absent: the second one inserts nothing
+        when(playlistVideoRepository.insertIfAbsent(eq(101L), eq(10L), any(Instant.class))).thenReturn(1, 0);
         when(playlistVideoRepository.countByPlaylistId(101L)).thenReturn(1L);
 
         PlaylistSummaryDto firstAdd = playlistService.addVideo("alice", 101L, 10L);
         PlaylistSummaryDto secondAdd = playlistService.addVideo("alice", 101L, 10L);
-        verify(playlistVideoRepository).saveAndFlush(any(PlaylistVideo.class));
+        verify(playlistVideoRepository, times(2)).insertIfAbsent(eq(101L), eq(10L), any(Instant.class));
         assertThat(firstAdd.containsVideo()).isTrue();
         assertThat(secondAdd.videoCount()).isEqualTo(1L);
 
@@ -217,6 +221,19 @@ class PlaylistServiceTest {
         verify(playlistVideoRepository).deleteByPlaylistIdAndVideoId(101L, 10L);
         assertThat(removed.containsVideo()).isFalse();
         assertThat(removed.videoCount()).isZero();
+    }
+
+    @Test
+    void renamingAPlaylistToADifferentCaseOfItsOwnNameIsAllowed() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        when(playlistRepository.findById(101L)).thenReturn(Optional.of(customList));
+        when(playlistRepository.saveAndFlush(customList)).thenReturn(customList);
+
+        PlaylistSummaryDto renamed = playlistService.renamePlaylist("alice", 101L, "FAVORITES");
+
+        assertThat(renamed.name()).isEqualTo("FAVORITES");
+        assertThat(customList.getNameKey()).isEqualTo("favorites");
+        verify(playlistRepository, never()).existsByOwnerIdAndNameKey(any(), any());
     }
 
     @Test

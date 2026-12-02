@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import VideoEditForm from '../VideoEditForm';
 import { videoService } from '../../services/videoService';
 import type { VideoDetail } from '../../types/video';
+import i18n from '../../i18n';
 
 jest.mock('../../services/videoService', () => ({
   videoService: { updateVideo: jest.fn() },
@@ -122,5 +123,29 @@ describe('VideoEditForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onCancel).toHaveBeenCalled();
+  });
+
+  it('shows known categories translated but saves the stored values', async () => {
+    mockedUpdate.mockResolvedValueOnce(video);
+    await act(async () => {
+      await i18n.changeLanguage('es');
+    });
+    render(
+      <VideoEditForm
+        video={{ ...video, categories: ['Music', 'Documentary'] }}
+        onSaved={jest.fn()}
+        onCancel={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText('Música')).toBeInTheDocument();
+    expect(screen.getByText('Documentary')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quitar Música' })).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    });
+
+    expect(mockedUpdate).toHaveBeenCalledWith(42, expect.objectContaining({ categories: ['Music', 'Documentary'] }));
   });
 });

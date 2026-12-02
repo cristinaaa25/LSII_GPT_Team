@@ -161,16 +161,6 @@
     "tagsPlaceholder": "p. ex. jocs, humor, tutorial (separades per comes)",
     "category": "Categoria",
     "selectCategory": "Tria una categoria",
-    "categories": {
-      "Gaming": "Videojocs",
-      "Music": "Música",
-      "Education": "Educació",
-      "Entertainment": "Entreteniment",
-      "Sports": "Esports",
-      "News": "Notícies",
-      "Technology": "Tecnologia",
-      "Other": "Altres"
-    },
     "thumbnailLabel": "Miniatura (opcional)",
     "thumbnail": "Miniatura",
     "thumbnailHelp": "Opcional. Si no n'afegeixes cap, se'n generarà una automàticament.",
@@ -313,6 +303,26 @@
     "retry": "Torna-ho a provar",
     "loadingMore": "Carregant...",
     "loadMore": "Carrega'n més"
+  },
+  "categories": {
+    "autos-vehicles": "Motor i vehicles",
+    "comedy": "Humor",
+    "education": "Educació",
+    "entertainment": "Entreteniment",
+    "film-animation": "Cinema i animació",
+    "gaming": "Videojocs",
+    "howto-style": "Consells i estil",
+    "music": "Música",
+    "news": "Notícies",
+    "news-politics": "Notícies i política",
+    "nonprofits-activism": "ONG i activisme",
+    "other": "Altres",
+    "people-blogs": "Gent i blocs",
+    "pets-animals": "Mascotes i animals",
+    "science-technology": "Ciència i tecnologia",
+    "sports": "Esports",
+    "technology": "Tecnologia",
+    "travel-events": "Viatges i esdeveniments"
   },
   "search": {
     "resultsFor": "Resultats de \"{{query}}\"",

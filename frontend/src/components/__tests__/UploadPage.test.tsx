@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import UploadPage from '../UploadPage';
 import { videoService } from '../../services/videoService';
+import i18n from '../../i18n';
 
 jest.mock('../../services/videoService', () => ({
   videoService: {
@@ -245,5 +246,20 @@ describe('UploadPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Upload Video' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to upload video');
+  });
+
+  it('translates the category options but keeps the values sent to the backend', async () => {
+    renderUploadPage();
+
+    expect(screen.getByRole('option', { name: 'Gaming' })).toHaveValue('Gaming');
+    await act(async () => {
+      await i18n.changeLanguage('es');
+    });
+    expect(screen.getByRole('option', { name: 'Videojuegos' })).toHaveValue('Gaming');
+    expect(screen.getByRole('option', { name: 'Otros' })).toHaveValue('Other');
+    await act(async () => {
+      await i18n.changeLanguage('ca');
+    });
+    expect(screen.getByRole('option', { name: 'Videojocs' })).toHaveValue('Gaming');
   });
 });

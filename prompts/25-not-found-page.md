@@ -1,7 +1,7 @@
 # 404 Not Found page (US-05, App routing)
 
-**Approved on:** pending (PR #25)
-**Approved by:** team review in PR #25
+**Approved on:** 2026-11-25 (PR #40)
+**Approved by:** team review in PR #40
 **Used for:** adding a generic 404 Not Found page to the SPA catch-all route and reusing it across entity not-found states
 
 ## Prompt

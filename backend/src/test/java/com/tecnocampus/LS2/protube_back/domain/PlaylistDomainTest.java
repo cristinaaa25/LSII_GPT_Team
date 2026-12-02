@@ -21,6 +21,9 @@ class PlaylistDomainTest {
         p1.setCreatedAt(now);
         p1.setOwner(bob);
         p1.setName("Updated");
+        assertThat(p1.getNameKey()).isEqualTo("updated");
+        assertThat(Playlist.keyOf("  My Ünïcode LIST ")).isEqualTo("my ünïcode list");
+        assertThat(Playlist.keyOf(null)).isNull();
 
         Playlist p2 = new Playlist();
         p2.setId(10L);

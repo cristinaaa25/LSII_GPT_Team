@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import { Channel } from '../types/user';
 import { VideoSummary } from '../types/video';
 import { userService } from '../services/userService';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 export const FEED_PAGE_SIZE = 12;
 
@@ -23,14 +24,18 @@ interface UseSubscriptionsResult {
 
 /** Subscriptions page data: the channel list and the paged feed of their videos. */
 export const useSubscriptions = (): UseSubscriptionsResult => {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [channels, setChannels] = useState<Channel[]>([]);
   const [videos, setVideos] = useState<VideoSummary[]>([]);
   const [totalVideos, setTotalVideos] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [loadMoreErrorMessage, setLoadMoreError] = useState<Message | null>(null);
+  const loadMoreError = renderMessage(loadMoreErrorMessage);
   // Refs so a second click while loading cannot ask for the same page twice
   const nextPage = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -50,7 +55,7 @@ export const useSubscriptions = (): UseSubscriptionsResult => {
       setHasMore(!firstPage.last);
       nextPage.current = 1;
     } catch (err) {
-      setError(translateError(err, 'errors.load.subscriptions'));
+      setError(errorMsg(err, 'errors.load.subscriptions'));
     } finally {
       setLoading(false);
     }
@@ -74,7 +79,7 @@ export const useSubscriptions = (): UseSubscriptionsResult => {
       setTotalVideos(page.totalElements);
       setHasMore(!page.last);
     } catch (err) {
-      setLoadMoreError(translateError(err, 'errors.load.moreVideos'));
+      setLoadMoreError(errorMsg(err, 'errors.load.moreVideos'));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);

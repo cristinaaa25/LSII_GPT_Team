@@ -8,19 +8,6 @@ const authHeaders = (): Record<string, string> => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
-export const extractErrorMessage = (err: unknown, fallback: string): string => {
-  if (axios.isAxiosError(err)) {
-    const data = err.response?.data as { detail?: unknown; message?: unknown } | undefined;
-    if (typeof data?.detail === 'string' && data.detail.trim()) {
-      return data.detail;
-    }
-    if (typeof data?.message === 'string' && data.message.trim()) {
-      return data.message;
-    }
-  }
-  return err instanceof Error ? err.message : fallback;
-};
-
 export const playlistService = {
   getMyPlaylists: async (videoId?: number): Promise<PlaylistSummary[]> => {
     const res = await axios.get<PlaylistSummary[]>(`${getEnv().API_BASE_URL}/users/me/playlists`, {

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { translateError } from '../i18n/errors';
 import axios from 'axios';
 import { playlistService } from '../services/playlistService';
 import type { PlaylistDetail } from '../types/playlist';
+import { useTranslation } from 'react-i18next';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 interface UsePlaylistDetailResult {
   playlist: PlaylistDetail | null;
@@ -17,9 +18,12 @@ interface UsePlaylistDetailResult {
 
 /** Single private playlist detail with videos (newest added first), rename, and remove-video actions. */
 export const usePlaylistDetail = (idParam: string | undefined): UsePlaylistDetailResult => {
+  // Re-render on language changes so stored messages are translated again
+  useTranslation();
   const [playlist, setPlaylist] = useState<PlaylistDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setError] = useState<Message | null>(null);
+  const error = renderMessage(errorMessage);
   const [notFound, setNotFound] = useState(false);
   const [forbidden, setForbidden] = useState(false);
 
@@ -48,7 +52,7 @@ export const usePlaylistDetail = (idParam: string | undefined): UsePlaylistDetai
       } else if (axios.isAxiosError(err) && err.response?.status === 403) {
         setForbidden(true);
       } else {
-        setError(translateError(err, 'errors.load.playlist'));
+        setError(errorMsg(err, 'errors.load.playlist'));
       }
     } finally {
       setLoading(false);

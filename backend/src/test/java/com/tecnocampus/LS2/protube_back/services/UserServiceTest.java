@@ -67,7 +67,7 @@ class UserServiceTest {
         when(videoRepository.findByUploaderId(eq(10L), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(v1, v2)));
 
-        UserProfileDto result = userService.getPublicProfile("alice");
+        UserProfileDto result = userService.getPublicProfile("alice", null);
 
         assertThat(result.id()).isEqualTo(10L);
         assertThat(result.username()).isEqualTo("alice");
@@ -87,7 +87,7 @@ class UserServiceTest {
         when(subscriptionRepository.countByChannelId(10L)).thenReturn(4L);
         when(subscriptionRepository.existsBySubscriberUsernameAndChannelId("bob", 10L)).thenReturn(true);
 
-        UserProfileDto anonymous = userService.getPublicProfile("alice");
+        UserProfileDto anonymous = userService.getPublicProfile("alice", null);
         assertThat(anonymous.subscriberCount()).isEqualTo(4L);
         assertThat(anonymous.subscribedByMe()).isFalse();
 
@@ -106,7 +106,7 @@ class UserServiceTest {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(videoRepository.findByUploaderId(eq(10L), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
-        userService.getPublicProfile("alice");
+        userService.getPublicProfile("alice", null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(videoRepository).findByUploaderId(eq(10L), pageable.capture());
@@ -157,18 +157,18 @@ class UserServiceTest {
     void getPublicProfileThrowsWhenUsernameNotFound() {
         when(userRepository.findByUsername("nonexistent")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.getPublicProfile("nonexistent"))
+        assertThatThrownBy(() -> userService.getPublicProfile("nonexistent", null))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("User not found: nonexistent");
     }
 
     @Test
     void getPublicProfileThrowsWhenUsernameBlankOrNull() {
-        assertThatThrownBy(() -> userService.getPublicProfile("   "))
+        assertThatThrownBy(() -> userService.getPublicProfile("   ", null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("Username must not be empty");
 
-        assertThatThrownBy(() -> userService.getPublicProfile(null))
+        assertThatThrownBy(() -> userService.getPublicProfile(null, null))
                 .isInstanceOf(InvalidRequestException.class);
     }
 

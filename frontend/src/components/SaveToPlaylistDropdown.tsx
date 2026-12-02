@@ -2,10 +2,10 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { translateError } from '../i18n/errors';
 import { playlistService } from '../services/playlistService';
 import type { PlaylistSummary } from '../types/playlist';
 import Icon from './Icon';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 interface Props {
   videoId: number;
@@ -24,8 +24,10 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
   const [open, setOpen] = useState(false);
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [loadErrorMessage, setLoadError] = useState<Message | null>(null);
+  const loadError = renderMessage(loadErrorMessage);
+  const [actionErrorMessage, setActionError] = useState<Message | null>(null);
+  const actionError = renderMessage(actionErrorMessage);
   const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
   // True once the playlists for this video were requested (success or error), so opening does not refetch
   const [fetched, setFetched] = useState(false);
@@ -76,7 +78,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
       const data = await playlistService.getMyPlaylists(requestedFor);
       if (videoIdRef.current === requestedFor) setPlaylists(Array.isArray(data) ? data : []);
     } catch (err) {
-      if (videoIdRef.current === requestedFor) setLoadError(translateError(err, 'errors.load.playlists'));
+      if (videoIdRef.current === requestedFor) setLoadError(errorMsg(err, 'errors.load.playlists'));
     } finally {
       if (videoIdRef.current === requestedFor) {
         setLoading(false);
@@ -120,7 +122,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
         : await playlistService.addVideo(playlist.id, videoId);
       setPlaylists((prev) => prev.map((pl) => (pl.id === playlist.id ? updated : pl)));
     } catch (err) {
-      setActionError(translateError(err, 'savePlaylist.errors.update'));
+      setActionError(errorMsg(err, 'savePlaylist.errors.update'));
     } finally {
       setTogglingIds((prev) => {
         const next = new Set(prev);
@@ -134,7 +136,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
     event.preventDefault();
     const trimmed = newName.trim();
     if (!trimmed) {
-      setActionError(t('playlists.nameRequired'));
+      setActionError(msg('playlists.nameRequired'));
       return;
     }
     setCreating(true);
@@ -146,7 +148,7 @@ export const SaveToPlaylistDropdown: React.FC<Props> = ({ videoId }) => {
       setNewName('');
       setShowNewForm(false);
     } catch (err) {
-      setActionError(translateError(err, 'playlists.errors.create'));
+      setActionError(errorMsg(err, 'playlists.errors.create'));
     } finally {
       setCreating(false);
     }

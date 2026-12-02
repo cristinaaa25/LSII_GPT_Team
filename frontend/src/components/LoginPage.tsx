@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { getErrorStatus, getRetryAfterSeconds, translateError } from '../i18n/errors';
+import { getErrorStatus, getRetryAfterSeconds } from '../i18n/errors';
 import GoogleLoginButton from './GoogleLoginButton';
+import { redirectFromState } from '../utils/redirect';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 // Error codes the backend sends after a failed Google login (/login?error=<code>)
 const GOOGLE_ERRORS = new Map<string, string>([
@@ -22,7 +24,8 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   // Only known codes are shown: the query string itself is never rendered
   const googleErrorKey = GOOGLE_ERRORS.get(searchParams.get('error') ?? '');
-  const [error, setError] = useState<string | null>(googleErrorKey ? t(googleErrorKey) : null);
+  const [errorMessage, setError] = useState<Message | null>(googleErrorKey ? msg(googleErrorKey) : null);
+  const error = renderMessage(errorMessage);
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -62,25 +65,25 @@ export const LoginPage: React.FC = () => {
     setRetryAfterSeconds(null);
 
     if (!email.trim()) {
-      setError(t('login.emailOrUsernameRequired'));
+      setError(msg('login.emailOrUsernameRequired'));
       return;
     }
     if (!password) {
-      setError(t('login.passwordRequired'));
+      setError(msg('login.passwordRequired'));
       return;
     }
 
     setIsLoading(true);
     try {
       await login({ email: email.trim(), password });
-      const from = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/';
+      const from = redirectFromState(location.state) ?? '/';
       navigate(from, { replace: true });
     } catch (err: unknown) {
       const retrySeconds = getRetryAfterSeconds(err);
       if (getErrorStatus(err) === 429 && retrySeconds !== undefined) {
         setRetryAfterSeconds(retrySeconds);
       } else {
-        setError(translateError(err, 'login.failed', { byStatus: { 401: 'errors.field.invalidCredentials' } }));
+        setError(errorMsg(err, 'login.failed', { byStatus: { 401: 'errors.field.invalidCredentials' } }));
       }
     } finally {
       setIsLoading(false);
@@ -150,7 +153,9 @@ export const LoginPage: React.FC = () => {
 
               <div className="text-center mt-3">
                 <span className="text-muted">{t('login.noAccount')} </span>
-                <Link to="/register">{t('login.registerLink')}</Link>
+                <Link to="/register" state={location.state}>
+                  {t('login.registerLink')}
+                </Link>
               </div>
             </div>
           </div>
