@@ -343,16 +343,6 @@ textarea.form-control {
   height: 0.9375rem;
 }
 
-/* Square icon-only buttons are round */
-.btn.pt-btn-icon {
-  --bs-btn-padding-x: 0;
-  width: var(--pt-control-h);
-}
-
-.btn-sm.pt-btn-icon {
-  width: var(--pt-control-h-sm);
-}
-
 /* primary: filled indigo (header Upload / Register) */
 .btn-primary {
   --bs-btn-color: var(--pt-on-primary);
@@ -1400,10 +1390,6 @@ video {
 
 .pt-ill-soft {
   fill: var(--pt-surface-2);
-}
-
-.pt-ill-line {
-  stroke: var(--pt-border);
 }
 
 /* ---------- Toasts ---------- */

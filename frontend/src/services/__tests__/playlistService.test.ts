@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { authService } from '../authService';
-import { extractErrorMessage, playlistService } from '../playlistService';
+import { playlistService } from '../playlistService';
 
 jest.mock('axios', () => {
   const actualAxios = jest.requireActual('axios');
@@ -87,16 +87,5 @@ describe('playlistService', () => {
     expect(mockedDelete).toHaveBeenCalledWith('other/playlists/2', {
       headers: { Authorization: 'Bearer jwt-token' },
     });
-  });
-
-  it('extracts ProblemDetail or Error messages with fallback', () => {
-    expect(
-      extractErrorMessage({ isAxiosError: true, response: { data: { detail: 'Already exists' } } }, 'Fallback')
-    ).toBe('Already exists');
-    expect(
-      extractErrorMessage({ isAxiosError: true, response: { data: { message: 'Bad request' } } }, 'Fallback')
-    ).toBe('Bad request');
-    expect(extractErrorMessage(new Error('Boom'), 'Fallback')).toBe('Boom');
-    expect(extractErrorMessage('unknown', 'Fallback')).toBe('Fallback');
   });
 });
