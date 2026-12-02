@@ -1,7 +1,7 @@
 # Login rate limiting
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-01 (PR #49)
+**Approved by:** team review in PR #49
 **Used for:** protecting `POST /api/auth/login` against password guessing with an in-memory rate limiter, 429 `Retry-After` responses, and frontend countdown display (ticket 32, phase 4).
 
 ## Prompt
@@ -23,3 +23,4 @@ Tests: 5 failures then 429, reset on success, window expiry with a fixed Clock, 
 - `TooManyLoginAttemptsException` + `ApiExceptionHandler`: returns HTTP `429 Too Many Requests` with `ProblemDetail` and `Retry-After` header (in seconds). `SecurityConfig` exposes `Retry-After` in CORS headers.
 - `LoginPage.tsx` + `src/i18n/errors.ts` + `src/locales/{en,es,ca}.json`: reads `Retry-After` and shows a localized 429 alert with a live countdown in `en`, `es`, and `ca` (falling back to `errors.http.429` if the header is missing).
 - Tests added/updated: `LoginRateLimiterTest`, `LoginRateLimitIntegrationTest`, `AuthServiceTest`, `AuthControllerTest`, `ApiExceptionHandlerTest`, `LoginPage.test.tsx`, `errors.test.ts`.
+- Follow-up fixes (account key shared by username and email, per-IP limit, atomic reservation): see `prompts/37-login-rate-limit-fixes.md`.

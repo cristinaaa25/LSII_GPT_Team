@@ -36,7 +36,7 @@ public class AuthService {
     /**
      * Standard compiled regular expression pattern for validating RFC-compliant email address formats.
      */
-    private static final Pattern EMAIL_VALIDATION_PATTERN =
+    private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     /** Repository interface for performing database operations on User entities. */
@@ -94,7 +94,7 @@ public class AuthService {
         }
 
         // Step 3: Validate email format using regex pattern matcher
-        if (request.email() == null || !EMAIL_VALIDATION_PATTERN.matcher(request.email().trim()).matches()) {
+        if (request.email() == null || !EMAIL_PATTERN.matcher(request.email().trim()).matches()) {
             throw new InvalidRequestException("Invalid email format");
         }
 
@@ -104,35 +104,35 @@ public class AuthService {
         }
 
         // Step 5: Normalize and sanitize input strings
-        String normalizedEmailAddress = request.email().trim().toLowerCase();
-        String normalizedUsernameString = request.username().trim();
+        String normalizedEmail = request.email().trim().toLowerCase();
+        String normalizedUsername = request.username().trim();
 
         // Step 6: Verify uniqueness constraints against database records
-        if (userRepository.existsByEmail(normalizedEmailAddress)) {
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw new ConflictException("Email already in use");
         }
-        if (userRepository.existsByUsername(normalizedUsernameString)) {
+        if (userRepository.existsByUsername(normalizedUsername)) {
             throw new ConflictException("Username already in use");
         }
 
         // Step 7: Hash raw password securely using configured PasswordEncoder
-        String securelyEncodedPasswordString = passwordEncoder.encode(request.password());
+        String encodedPassword = passwordEncoder.encode(request.password());
 
         // Step 8: Construct new User entity instance
-        User newlyCreatedUserEntity = new User(
-                normalizedUsernameString,
-                normalizedEmailAddress,
-                securelyEncodedPasswordString,
+        User user = new User(
+                normalizedUsername,
+                normalizedEmail,
+                encodedPassword,
                 request.avatarUrl(),
                 request.description()
         );
 
         // Step 9: Persist user entity to database repository
-        User persistedUserEntity = userRepository.save(newlyCreatedUserEntity);
+        User savedUser = userRepository.save(user);
 
         // Step 10: Generate authentication JWT token and return response DTO
-        String generatedAuthenticationToken = jwtService.generateToken(persistedUserEntity);
-        return new AuthResponseDto(generatedAuthenticationToken, toDto(persistedUserEntity));
+        String token = jwtService.generateToken(savedUser);
+        return new AuthResponseDto(token, toDto(savedUser));
     }
 
     /**
@@ -147,38 +147,33 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public AuthResponseDto login(LoginRequestDto request, String clientIp) {
-        // Step 1: Validate presence of mandatory login fields
         if (request == null || request.email() == null || request.email().isBlank()
                 || request.password() == null || request.password().isBlank()) {
             throw new InvalidRequestException("Email and password are required");
         }
 
-        String authenticationIdentifier = request.email().trim();
-
-        // Step 2: Enforce rate-limiting policy rules prior to database lookup
-        loginRateLimiter.checkAllowed(authenticationIdentifier, clientIp);
-
-        // Step 3: Lookup user entity by email (case-insensitive) or username
-        User matchedUserEntity = userRepository.findByEmail(authenticationIdentifier.toLowerCase())
-                .or(() -> userRepository.findByUsername(authenticationIdentifier))
+        String identifier = request.email().trim();
+        User user = userRepository.findByEmail(identifier.toLowerCase())
+                .or(() -> userRepository.findByUsername(identifier))
                 .orElse(null);
 
-        // Step 4: Validate password match and account password existence 
-        // (Accounts created via external OAuth/Google logins have null passwords)
-        if (matchedUserEntity == null || matchedUserEntity.getPassword() == null
-                || !passwordEncoder.matches(request.password(), matchedUserEntity.getPassword())) {
+        // Count attempts per account, not per typed identifier: a user locked out by username must also be locked
+        // out by email (and vice versa). The attempt is reserved before checking the password, so concurrent wrong
+        // guesses cannot go over the limit.
+        String account = user != null
+                ? LoginRateLimiter.accountKey(user.getId())
+                : LoginRateLimiter.identifierKey(identifier);
+        LoginRateLimiter.Attempt attempt = loginRateLimiter.acquire(account, clientIp);
 
-            // Record authentication failure for rate limiting calculations
-            loginRateLimiter.recordFailure(authenticationIdentifier, clientIp);
+        // Accounts created through Google login have no password: same answer as a wrong password.
+        // The reserved attempt stays counted as a failure.
+        if (user == null || user.getPassword() == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new BadCredentialsException("Invalid credentials");
         }
 
-        // Step 5: Reset failure counters upon successful authentication
-        loginRateLimiter.reset(authenticationIdentifier, clientIp);
-
-        // Step 6: Generate authentication token and return response DTO
-        String issuedAuthenticationToken = jwtService.generateToken(matchedUserEntity);
-        return new AuthResponseDto(issuedAuthenticationToken, toDto(matchedUserEntity));
+        loginRateLimiter.recordSuccess(attempt);
+        String token = jwtService.generateToken(user);
+        return new AuthResponseDto(token, toDto(user));
     }
 
     /**
@@ -195,27 +190,27 @@ public class AuthService {
             throw new BadCredentialsException("Authentication required");
         }
 
-        User locatedUserEntity = userRepository.findByUsername(usernameOrEmail)
+        User user = userRepository.findByUsername(usernameOrEmail)
                 .or(() -> userRepository.findByEmail(usernameOrEmail.toLowerCase()))
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
 
-        return toDto(locatedUserEntity);
+        return toDto(user);
     }
 
     /**
      * Maps a persistent User domain entity to a lightweight UserDto data transfer object.
      *
-     * @param userEntity The source User entity instance from persistence storage.
+     * @param user The source User entity instance from persistence storage.
      * @return {@link UserDto} The populated data transfer object representing the user.
      */
-    public UserDto toDto(User userEntity) {
+    public UserDto toDto(User user) {
         return new UserDto(
-                userEntity.getId(),
-                userEntity.getUsername(),
-                userEntity.getEmail(),
-                userEntity.getDisplayName(),
-                userEntity.getAvatarUrl(),
-                userEntity.getDescription()
+                user.getId(),
+                user.getUsername(),
+                user.getEmail(),
+                user.getDisplayName(),
+                user.getAvatarUrl(),
+                user.getDescription()
         );
     }
 }
