@@ -282,6 +282,24 @@ describe('Header (responsive menu, theme and logo)', () => {
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole('link', { name: 'History' })).not.toBeInTheDocument();
   });
+
+  it('does not mark a user menu item as chosen when the press is released outside it', () => {
+    renderHeader();
+    fireEvent.click(screen.getByRole('button', { name: 'User menu' }));
+    const history = screen.getByRole('link', { name: 'History' });
+
+    // Press on the item, drag away and release elsewhere inside the menu: no click, so nothing is chosen
+    fireEvent.mouseDown(history);
+    fireEvent.mouseLeave(history);
+    fireEvent.mouseUp(history.closest('ul') as HTMLElement);
+
+    expect(screen.getByTestId('location').textContent).toBe('/');
+    expect(screen.getByRole('link', { name: 'History' })).toBeInTheDocument();
+    for (const item of document.querySelectorAll('.dropdown-item')) {
+      expect(item).not.toHaveClass('active');
+      expect(item).not.toHaveAttribute('aria-current');
+    }
+  });
 });
 
 describe('Header (standard controls)', () => {

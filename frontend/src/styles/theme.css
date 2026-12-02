@@ -160,6 +160,30 @@ body {
   --bs-dropdown-link-active-color: var(--pt-on-primary);
 }
 
+/*
+ * Bootstrap paints .dropdown-item on :focus and :active. A mouse press focuses the item, so pressing an option,
+ * dragging outside and releasing left it highlighted although nothing was chosen. Highlight an item only on real
+ * hover, keyboard focus (:focus-visible) or when it is the selected one (.active / aria-checked / aria-selected).
+ */
+.dropdown-item:focus:not(:focus-visible):not(:hover):not(.active):not([aria-checked='true']):not(
+    [aria-selected='true']
+  ),
+.dropdown-item:active:not(:hover):not(.active):not([aria-checked='true']):not([aria-selected='true']) {
+  color: var(--bs-dropdown-link-color);
+  background-color: transparent;
+}
+
+.dropdown-item[aria-checked='true'],
+.dropdown-item[aria-selected='true'] {
+  color: var(--bs-dropdown-link-active-color);
+  background-color: var(--bs-dropdown-link-active-bg);
+}
+
+/* Keep the keyboard focus ring inside the menu so it is not clipped by its edges */
+.dropdown-item:focus-visible {
+  outline-offset: -3px;
+}
+
 .list-group {
   --bs-list-group-bg: var(--pt-surface);
   --bs-list-group-border-color: var(--pt-border);
