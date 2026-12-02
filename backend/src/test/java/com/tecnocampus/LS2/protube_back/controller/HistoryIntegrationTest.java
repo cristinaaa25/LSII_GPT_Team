@@ -158,6 +158,42 @@ class HistoryIntegrationTest {
     }
 
     @Test
+    void clearingHistoryKeepsViewsAuthenticatedInAnalyticsAndKeepsTheViewDedupe() throws Exception {
+        Video video = saveVideo("Dedupe Video", author);
+        String authorToken = jwtService.generateToken(author);
+
+        // Two authenticated views (viewer, otherViewer) and one anonymous view, all today
+        mockMvc.perform(post("/api/videos/" + video.getId() + "/views").header("Authorization", bearer(viewerToken)))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/videos/" + video.getId() + "/views").header("Authorization", bearer(otherToken)))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/videos/" + video.getId() + "/views")).andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/users/me/history").header("Authorization", bearer(viewerToken)))
+                .andExpect(status().isNoContent());
+
+        // The cleared view is still an authenticated view in the author's analytics
+        mockMvc.perform(get("/api/users/me/analytics").header("Authorization", bearer(authorToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.views").value(3))
+                .andExpect(jsonPath("$.viewsPerDay[29].views").value(3))
+                .andExpect(jsonPath("$.viewsPerDay[29].authenticatedViews").value(2))
+                .andExpect(jsonPath("$.viewsPerDay[29].anonymousViews").value(1));
+
+        // Watching again inside the dedupe window does not count a new view after clearing history
+        mockMvc.perform(post("/api/videos/" + video.getId() + "/views").header("Authorization", bearer(viewerToken)))
+                .andExpect(status().isOk());
+        assertThat(videoViewRepository.countByVideoId(video.getId())).isEqualTo(3L);
+        mockMvc.perform(get("/api/videos/" + video.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.views").value(3));
+        assertThat(videoViewRepository.findByVideoId(video.getId()))
+                .filteredOn(v -> v.getViewer() != null && v.getViewer().getId().equals(viewer.getId()))
+                .singleElement()
+                .satisfies(v -> assertThat(v.isHiddenFromHistory()).isTrue());
+    }
+
+    @Test
     void invalidPagingReturns400() throws Exception {
         mockMvc.perform(get("/api/users/me/history").param("page", "-1").header("Authorization", bearer(viewerToken)))
                 .andExpect(status().isBadRequest());

@@ -139,19 +139,54 @@ class VideoViewRepositoryTest {
     }
 
     @Test
-    void clearViewerByViewerIdDetachesOnlyTargetUserViewsWithoutDeletingRows() {
+    void hideHistoryByViewerIdHidesOnlyTargetUserViewsAndKeepsTheirViewer() {
         User other = entityManager.persistFlushFind(new User("other3", "other3@example.com", "pass"));
         persistView(video, user, "2026-11-01T10:00:00Z");
         persistView(video, user, "2026-11-02T10:00:00Z");
         persistView(video, other, "2026-11-03T10:00:00Z");
 
-        int updated = videoViewRepository.clearViewerByViewerId(user.getId());
+        int updated = videoViewRepository.hideHistoryByViewerId(user.getId());
 
         assertThat(updated).isEqualTo(2);
         assertThat(videoViewRepository.findHistoryByViewerId(user.getId(), PageRequest.of(0, 10)).isEmpty()).isTrue();
         assertThat(videoViewRepository.countByVideoId(video.getId())).isEqualTo(3L);
         assertThat(videoViewRepository.findHistoryByViewerId(other.getId(), PageRequest.of(0, 10)).getTotalElements())
                 .isEqualTo(1L);
+        // Rows keep their viewer (analytics and dedupe still see them); only the flag changes
+        assertThat(videoViewRepository.findByVideoId(video.getId()))
+                .allSatisfy(v -> assertThat(v.getViewer()).isNotNull())
+                .filteredOn(v -> v.getViewer().getId().equals(user.getId()))
+                .allSatisfy(v -> assertThat(v.isHiddenFromHistory()).isTrue());
+        assertThat(videoViewRepository.existsByVideoIdAndViewerIdAndViewedAtGreaterThanEqual(
+                video.getId(), user.getId(), Instant.parse("2026-11-02T00:00:00Z"))).isTrue();
+        // Clearing again only touches views that are still visible
+        assertThat(videoViewRepository.hideHistoryByViewerId(user.getId())).isZero();
+    }
+
+    @Test
+    void viewsRecordedAfterClearingShowUpInHistoryAgain() {
+        persistView(video, user, "2026-11-01T10:00:00Z");
+        videoViewRepository.hideHistoryByViewerId(user.getId());
+        persistView(video, user, "2026-11-05T10:00:00Z");
+
+        Page<HistoryVideoDto> page = videoViewRepository.findHistoryByViewerId(user.getId(), PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(1L);
+        assertThat(page.getContent().get(0).lastViewedAt()).isEqualTo(Instant.parse("2026-11-05T10:00:00Z"));
+    }
+
+    @Test
+    void dailyViewCountsStillCountClearedViewsAsAuthenticated() {
+        persistView(video, user, "2026-11-01T10:00:00Z");
+        persistView(video, null, "2026-11-01T11:00:00Z");
+        videoViewRepository.hideHistoryByViewerId(user.getId());
+
+        List<VideoViewRepository.DailyViewCount> rows = videoViewRepository.countDailyViewsByUploader(
+                user.getId(), Instant.parse("2026-11-01T00:00:00Z"));
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).getTotal().longValue()).isEqualTo(2L);
+        assertThat(rows.get(0).getAuthenticated().longValue()).isEqualTo(1L);
     }
 
     @Test
@@ -163,6 +198,9 @@ class VideoViewRepositoryTest {
         VideoView saved = entityManager.persistFlushFind(view);
         assertThat(saved.getVideo().getId()).isEqualTo(video.getId());
         assertThat(saved.getViewer().getId()).isEqualTo(user.getId());
+        assertThat(saved.isHiddenFromHistory()).isFalse();
+        saved.setHiddenFromHistory(true);
+        assertThat(saved.isHiddenFromHistory()).isTrue();
         assertThat(saved.equals(saved)).isTrue();
         assertThat(saved.equals(null)).isFalse();
         assertThat(saved.equals(new Object())).isFalse();

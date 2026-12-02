@@ -34,10 +34,13 @@ public class HistoryService {
         return PageDto.from(videoViewRepository.findHistoryByViewerId(viewer.getId(), PageRequest.of(page, size)));
     }
 
-    /** Clears {@code username}'s history by setting {@code viewer = null} on their views. */
+    /**
+     * Clears {@code username}'s history by marking their views as hidden from it. The views keep their viewer, so
+     * analytics and the view dedupe are not affected.
+     */
     public void clearHistory(String username) {
         User viewer = requireUser(username);
-        videoViewRepository.clearViewerByViewerId(viewer.getId());
+        videoViewRepository.hideHistoryByViewerId(viewer.getId());
     }
 
     private User requireUser(String username) {
