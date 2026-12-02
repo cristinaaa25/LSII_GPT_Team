@@ -62,7 +62,8 @@ public class PlaylistService {
         User owner = requireUser(username);
         if (playlistRepository.findByOwnerIdAndName(owner.getId(), WATCH_LATER_NAME).isEmpty()) {
             // Insert-if-absent: two concurrent first requests must not fail with 409
-            playlistRepository.insertIfAbsent(owner.getId(), WATCH_LATER_NAME, Instant.now());
+            playlistRepository.insertIfAbsent(owner.getId(), WATCH_LATER_NAME, Playlist.keyOf(WATCH_LATER_NAME),
+                    Instant.now());
         }
 
         List<Playlist> all = playlistRepository.findByOwnerIdOrderByCreatedAtAscIdAsc(owner.getId());
@@ -98,7 +99,7 @@ public class PlaylistService {
     public PlaylistSummaryDto createPlaylist(String username, String rawName) {
         User owner = requireUser(username);
         String name = validatePlaylistName(rawName);
-        if (playlistRepository.existsByOwnerIdAndName(owner.getId(), name)) {
+        if (playlistRepository.existsByOwnerIdAndNameKey(owner.getId(), Playlist.keyOf(name))) {
             throw new ConflictException("A playlist named \"" + name + "\" already exists");
         }
         Playlist created = playlistRepository.saveAndFlush(new Playlist(owner, name));
@@ -121,7 +122,9 @@ public class PlaylistService {
             throw new InvalidRequestException("Watch later playlist cannot be renamed");
         }
         String name = validatePlaylistName(rawName);
-        if (!playlist.getName().equals(name) && playlistRepository.existsByOwnerIdAndName(owner.getId(), name)) {
+        // Changing only the case of its own name is allowed; any other list with the same name ignoring case is not
+        if (!playlist.getNameKey().equals(Playlist.keyOf(name))
+                && playlistRepository.existsByOwnerIdAndNameKey(owner.getId(), Playlist.keyOf(name))) {
             throw new ConflictException("A playlist named \"" + name + "\" already exists");
         }
         playlist.setName(name);

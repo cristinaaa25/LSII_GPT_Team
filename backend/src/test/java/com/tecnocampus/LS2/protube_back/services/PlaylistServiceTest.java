@@ -86,7 +86,8 @@ class PlaylistServiceTest {
 
         List<PlaylistSummaryDto> result = playlistService.getMyPlaylists("alice", 10L);
 
-        verify(playlistRepository).insertIfAbsent(eq(1L), eq(PlaylistService.WATCH_LATER_NAME), any(Instant.class));
+        verify(playlistRepository).insertIfAbsent(eq(1L), eq(PlaylistService.WATCH_LATER_NAME), eq("watch later"),
+                any(Instant.class));
         assertThat(result).hasSize(2);
         assertThat(result.get(0).name()).isEqualTo("Watch later");
         assertThat(result.get(0).watchLater()).isTrue();
@@ -108,7 +109,7 @@ class PlaylistServiceTest {
 
         List<PlaylistSummaryDto> result = playlistService.getMyPlaylists("alice", null);
 
-        verify(playlistRepository, never()).insertIfAbsent(any(), any(), any());
+        verify(playlistRepository, never()).insertIfAbsent(any(), any(), any(), any());
         assertThat(result).hasSize(1);
         assertThat(result.get(0).containsVideo()).isFalse();
     }
@@ -126,11 +127,14 @@ class PlaylistServiceTest {
         assertThatThrownBy(() -> playlistService.createPlaylist("alice", "watch later"))
                 .isInstanceOf(InvalidRequestException.class);
 
-        when(playlistRepository.existsByOwnerIdAndName(1L, "Favorites")).thenReturn(true);
+        // Duplicates are detected ignoring case
+        when(playlistRepository.existsByOwnerIdAndNameKey(1L, "favorites")).thenReturn(true);
         assertThatThrownBy(() -> playlistService.createPlaylist("alice", " Favorites "))
                 .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> playlistService.createPlaylist("alice", "FAVORITES"))
+                .isInstanceOf(ConflictException.class);
 
-        when(playlistRepository.existsByOwnerIdAndName(1L, "Study")).thenReturn(false);
+        when(playlistRepository.existsByOwnerIdAndNameKey(1L, "study")).thenReturn(false);
         Playlist study = new Playlist(alice, "Study");
         study.setId(102L);
         when(playlistRepository.saveAndFlush(any(Playlist.class))).thenReturn(study);
@@ -176,11 +180,11 @@ class PlaylistServiceTest {
         assertThatThrownBy(() -> playlistService.deletePlaylist("alice", 100L))
                 .isInstanceOf(InvalidRequestException.class);
 
-        when(playlistRepository.existsByOwnerIdAndName(1L, "Existing")).thenReturn(true);
-        assertThatThrownBy(() -> playlistService.renamePlaylist("alice", 101L, "Existing"))
+        when(playlistRepository.existsByOwnerIdAndNameKey(1L, "existing")).thenReturn(true);
+        assertThatThrownBy(() -> playlistService.renamePlaylist("alice", 101L, "EXISTING"))
                 .isInstanceOf(ConflictException.class);
 
-        when(playlistRepository.existsByOwnerIdAndName(1L, "Renamed")).thenReturn(false);
+        when(playlistRepository.existsByOwnerIdAndNameKey(1L, "renamed")).thenReturn(false);
         when(playlistRepository.saveAndFlush(customList)).thenReturn(customList);
         when(playlistVideoRepository.countByPlaylistId(101L)).thenReturn(2L);
 
@@ -217,6 +221,19 @@ class PlaylistServiceTest {
         verify(playlistVideoRepository).deleteByPlaylistIdAndVideoId(101L, 10L);
         assertThat(removed.containsVideo()).isFalse();
         assertThat(removed.videoCount()).isZero();
+    }
+
+    @Test
+    void renamingAPlaylistToADifferentCaseOfItsOwnNameIsAllowed() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        when(playlistRepository.findById(101L)).thenReturn(Optional.of(customList));
+        when(playlistRepository.saveAndFlush(customList)).thenReturn(customList);
+
+        PlaylistSummaryDto renamed = playlistService.renamePlaylist("alice", 101L, "FAVORITES");
+
+        assertThat(renamed.name()).isEqualTo("FAVORITES");
+        assertThat(customList.getNameKey()).isEqualTo("favorites");
+        verify(playlistRepository, never()).existsByOwnerIdAndNameKey(any(), any());
     }
 
     @Test

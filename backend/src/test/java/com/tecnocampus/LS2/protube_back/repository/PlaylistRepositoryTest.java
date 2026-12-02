@@ -69,6 +69,27 @@ class PlaylistRepositoryTest {
     }
 
     @Test
+    void playlistNamesAreUniquePerOwnerIgnoringCase() {
+        playlistRepository.saveAndFlush(new Playlist(alice, "Favorites"));
+        playlistRepository.saveAndFlush(new Playlist(bob, "FAVORITES"));
+
+        assertThat(playlistRepository.existsByOwnerIdAndNameKey(alice.getId(), "favorites")).isTrue();
+        assertThat(playlistRepository.existsByOwnerIdAndNameKey(alice.getId(), "study")).isFalse();
+        assertThatThrownBy(() -> playlistRepository.saveAndFlush(new Playlist(alice, "favorites")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void insertIfAbsentIgnoresAnExistingNameInAnyCase() {
+        playlistRepository.saveAndFlush(new Playlist(alice, "Watch later"));
+
+        assertThat(playlistRepository.insertIfAbsent(alice.getId(), "WATCH LATER", "watch later", Instant.now()))
+                .isZero();
+        assertThat(playlistRepository.insertIfAbsent(bob.getId(), "Watch later", "watch later", Instant.now()))
+                .isEqualTo(1);
+    }
+
+    @Test
     void playlistVideoPairIsUnique() {
         Playlist playlist = playlistRepository.saveAndFlush(new Playlist(alice, "Queue"));
         jdbcTemplate.update("INSERT INTO playlist_videos (playlist_id, video_id) VALUES (?, ?)",

@@ -18,7 +18,8 @@ public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
 
     Optional<Playlist> findByOwnerIdAndName(Long ownerId, String name);
 
-    boolean existsByOwnerIdAndName(Long ownerId, String name);
+    /** Whether the owner has a playlist whose name equals {@code nameKey} ignoring case (see Playlist.keyOf). */
+    boolean existsByOwnerIdAndNameKey(Long ownerId, String nameKey);
 
     /**
      * Creates the playlist unless the owner already has one with that name. Concurrent first requests both reach
@@ -29,9 +30,10 @@ public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
      */
     @Modifying
     @Query(value = """
-            INSERT INTO playlists (owner_id, name, created_at) VALUES (:ownerId, :name, :createdAt)
+            INSERT INTO playlists (owner_id, name, name_key, created_at)
+            VALUES (:ownerId, :name, :nameKey, :createdAt)
             ON CONFLICT DO NOTHING
             """, nativeQuery = true)
     int insertIfAbsent(@Param("ownerId") Long ownerId, @Param("name") String name,
-                       @Param("createdAt") Instant createdAt);
+                       @Param("nameKey") String nameKey, @Param("createdAt") Instant createdAt);
 }
