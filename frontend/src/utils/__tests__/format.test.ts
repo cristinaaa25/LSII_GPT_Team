@@ -1,6 +1,7 @@
 import i18n from '../../i18n';
 import {
   formatChartDate,
+  formatCompact,
   formatNumber,
   formatDate,
   formatDuration,
@@ -42,6 +43,37 @@ describe('formatViews', () => {
     expect(formatViews(999)).toBe('999 views');
     expect(formatViews(1234)).toBe('1.2K views');
     expect(formatViews(2_500_000)).toBe('2.5M views');
+    expect(formatViews(9_139_800_000)).toBe('9.1B views');
+  });
+});
+
+describe('formatCompact in every language', () => {
+  // Intl separates the number and the unit with a no-break space in Spanish and Catalan
+  const plain = (text: string) => text.replace(/\u00a0/g, ' ');
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it.each([
+    ['en', [999, 1234, 2_500_000, 999_950_000, 9_139_800_000, 12_345_678_901, 1e12]],
+    ['es', [999, 1234, 2_500_000, 999_950_000, 9_139_800_000, 12_345_678_901, 1e12]],
+    ['ca', [999, 1234, 2_500_000, 999_950_000, 9_139_800_000, 12_345_678_901, 1e12]],
+  ] as const)('formats %s without four-digit millions', async (language, values) => {
+    await i18n.changeLanguage(language);
+    const expected: Record<string, string[]> = {
+      en: ['999', '1.2K', '2.5M', '1B', '9.1B', '12.3B', '1T'],
+      es: ['999', '1,2 mil', '2,5 M', '1 mil M', '9,1 mil M', '12,3 mil M', '1 B'],
+      ca: ['999', '1,2 k', '2,5 M', '1 kM', '9,1 kM', '12,3 kM', '1 B'],
+    };
+    expect(values.map((value) => plain(formatCompact(value)))).toEqual(expected[language]);
+  });
+
+  it('uses the fixed formatter in the Spanish and Catalan view counts', async () => {
+    await i18n.changeLanguage('es');
+    expect(plain(formatViews(9_139_800_000))).toBe('9,1 mil M visualizaciones');
+    await i18n.changeLanguage('ca');
+    expect(plain(formatViews(9_139_800_000))).toBe('9,1 kM visualitzacions');
   });
 });
 

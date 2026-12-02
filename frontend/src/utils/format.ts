@@ -22,10 +22,30 @@ export function formatDuration(seconds: number | null | undefined): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
+/**
+ * Suffix for thousands of millions in languages whose CLDR data has no compact pattern between 10^9 and 10^10:
+ * there Intl prints 9,139,800,000 as "9139,8 M". The suffixes are the ones CLDR itself uses from 10^10 on.
+ */
+const THOUSAND_MILLION_SUFFIX: Partial<Record<Language, string>> = { es: 'mil M', ca: 'kM' };
+const THOUSAND_MILLION = 1e9;
+// Values that round up to the next unit with one decimal (999,950,000 -> "1 mil M", not "1000 M")
+const ROUNDING_EDGE = 0.99995;
+
+/** Compact number in the current language, e.g. 1234 -> "1.2K" / "1,2 mil", 9.1e9 -> "9.1B" / "9,1 mil M". */
+export function formatCompact(value: number): string {
+  const suffix = THOUSAND_MILLION_SUFFIX[currentLanguage()];
+  const abs = Math.abs(value);
+  if (suffix && abs >= THOUSAND_MILLION * ROUNDING_EDGE && abs < THOUSAND_MILLION * 1000 * ROUNDING_EDGE) {
+    const amount = new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(value / THOUSAND_MILLION);
+    // Same no-break space Intl puts between the number and the unit
+    return `${amount}\u00a0${suffix}`;
+  }
+  return new Intl.NumberFormat(intlLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}
+
 /** Formats a view count compactly in the current language, e.g. 1234 -> "1.2K views" / "1,2 mil visualizaciones". */
 export function formatViews(views: number): string {
-  const value = new Intl.NumberFormat(intlLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(views);
-  return i18n.t('format.views', { count: views, value });
+  return i18n.t('format.views', { count: views, value: formatCompact(views) });
 }
 
 /** Formats an ISO date string as a medium date in the current language, e.g. "May 15, 2024" / "15 may 2024". */
