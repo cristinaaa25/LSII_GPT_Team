@@ -5,6 +5,10 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.Instant;
 import java.util.List;
 
+/**
+ * Video page data. {@code authorSubscriberCount} and {@code subscribedByMe} describe the author's channel;
+ * {@code subscribedByMe} is false for anonymous viewers (also with an invalid or expired token) and on your own video.
+ */
 public record VideoDetailDto(
         Long id,
         String title,
@@ -18,5 +22,8 @@ public record VideoDetailDto(
         Long likes,
         Long commentCount,
         String videoUrl,
-        String thumbnailUrl) {
+        String thumbnailUrl,
+        boolean likedByMe,
+        long authorSubscriberCount,
+        boolean subscribedByMe) {
 }

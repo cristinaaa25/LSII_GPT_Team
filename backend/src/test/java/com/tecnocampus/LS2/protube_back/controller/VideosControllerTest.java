@@ -1,8 +1,10 @@
 package com.tecnocampus.LS2.protube_back.controller;
 
 import com.tecnocampus.LS2.protube_back.configuration.SecurityConfig;
+import com.tecnocampus.LS2.protube_back.dto.CategoryCountDto;
 import com.tecnocampus.LS2.protube_back.dto.PageDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoDetailDto;
+import com.tecnocampus.LS2.protube_back.dto.VideoLikeDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoSummaryDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoUpdateRequestDto;
 import com.tecnocampus.LS2.protube_back.exception.ForbiddenException;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -33,6 +36,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -54,7 +58,7 @@ class VideosControllerTest {
     @Test
     void getVideosReturnsRequestedPage() throws Exception {
         var video = new VideoSummaryDto(7L, "Cats", "channel", 30.5, 1200L, "42.webp");
-        when(videoService.getVideos(1, 5)).thenReturn(new PageDto<>(List.of(video), 1, 5, 6, 2, true));
+        when(videoService.getVideos(1, 5, null, "newest")).thenReturn(new PageDto<>(List.of(video), 1, 5, 6, 2, true));
 
         mockMvc.perform(get("/api/videos").param("page", "1").param("size", "5"))
                 .andExpect(status().isOk())
@@ -73,22 +77,67 @@ class VideosControllerTest {
 
     @Test
     void getVideosUsesDefaultPagination() throws Exception {
-        when(videoService.getVideos(0, 12)).thenReturn(new PageDto<>(List.of(), 0, 12, 0, 0, true));
+        when(videoService.getVideos(0, 12, null, "newest")).thenReturn(new PageDto<>(List.of(), 0, 12, 0, 0, true));
 
         mockMvc.perform(get("/api/videos"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty());
 
-        verify(videoService).getVideos(0, 12);
+        verify(videoService).getVideos(0, 12, null, "newest");
     }
 
     @Test
     void getVideosReturnsBadRequestForInvalidPagination() throws Exception {
-        when(videoService.getVideos(-1, 12)).thenThrow(new InvalidRequestException("page must be >= 0"));
+        when(videoService.getVideos(-1, 12, null, "newest")).thenThrow(new InvalidRequestException("page must be >= 0"));
 
         mockMvc.perform(get("/api/videos").param("page", "-1"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("page must be >= 0"));
+    }
+
+    @Test
+    void getVideosForwardsCategoryAndSort() throws Exception {
+        var video = new VideoSummaryDto(10L, "Gameplay", "gamer", 120.0, 5000L, "thumb.webp");
+        when(videoService.getVideos(0, 12, "Gaming", "views"))
+                .thenReturn(new PageDto<>(List.of(video), 0, 12, 1, 1, true));
+
+        mockMvc.perform(get("/api/videos")
+                        .param("category", "Gaming")
+                        .param("sort", "views"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(10))
+                .andExpect(jsonPath("$.content[0].title").value("Gameplay"));
+
+        verify(videoService).getVideos(0, 12, "Gaming", "views");
+    }
+
+    @Test
+    void getVideosReturnsBadRequestForUnknownSort() throws Exception {
+        when(videoService.getVideos(0, 12, null, "invalid"))
+                .thenThrow(new InvalidRequestException("Unknown sort: invalid"));
+
+        mockMvc.perform(get("/api/videos").param("sort", "invalid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unknown sort: invalid"));
+    }
+
+    @Test
+    void getCategoriesReturnsListOfCategoryCounts() throws Exception {
+        when(videoService.getCategories()).thenReturn(List.of(
+                new CategoryCountDto("Gaming", 10),
+                new CategoryCountDto("Music", 5)
+        ));
+
+        mockMvc.perform(get("/api/videos/categories"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Gaming"))
+                .andExpect(jsonPath("$[0].count").value(10))
+                .andExpect(jsonPath("$[0].category").value("Gaming"))
+                .andExpect(jsonPath("$[1].name").value("Music"))
+                .andExpect(jsonPath("$[1].count").value(5))
+                .andExpect(jsonPath("$[1].category").value("Music"));
+
+        verify(videoService).getCategories();
     }
 
     @Test
@@ -134,7 +183,10 @@ class VideosControllerTest {
                 25L,
                 3L,
                 "42.mp4",
-                "42.webp");
+                "42.webp",
+                false,
+                0L,
+                false);
 
         when(videoService.getVideo(42L)).thenReturn(detail);
 
@@ -162,6 +214,57 @@ class VideosControllerTest {
         mockMvc.perform(get("/api/videos/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Video not found with id 999"));
+    }
+
+    @Test
+    void getRelatedVideosUsesDefaultSizeAndReturnsSummaries() throws Exception {
+        var related = List.of(
+                new VideoSummaryDto(10L, "Related A", "alice", 45.0, 800L, "10.webp"),
+                new VideoSummaryDto(11L, "Related B", "bob", 20.0, 300L, "11.webp")
+        );
+        when(videoService.getRelatedVideos(42L, 8)).thenReturn(related);
+
+        mockMvc.perform(get("/api/videos/42/related"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(10))
+                .andExpect(jsonPath("$[0].title").value("Related A"))
+                .andExpect(jsonPath("$[0].author").value("alice"))
+                .andExpect(jsonPath("$[0].duration").value(45.0))
+                .andExpect(jsonPath("$[0].views").value(800))
+                .andExpect(jsonPath("$[0].thumbnail").value("10.webp"));
+
+        verify(videoService).getRelatedVideos(42L, 8);
+    }
+
+    @Test
+    void getRelatedVideosForwardsCustomSize() throws Exception {
+        when(videoService.getRelatedVideos(42L, 4)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/videos/42/related").param("size", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        verify(videoService).getRelatedVideos(42L, 4);
+    }
+
+    @Test
+    void getRelatedVideosReturns404ForUnknownVideo() throws Exception {
+        when(videoService.getRelatedVideos(999L, 8)).thenThrow(new NotFoundException("Video not found with id 999"));
+
+        mockMvc.perform(get("/api/videos/999/related"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Video not found with id 999"));
+    }
+
+    @Test
+    void getRelatedVideosReturns400ForInvalidSize() throws Exception {
+        when(videoService.getRelatedVideos(42L, 0))
+                .thenThrow(new InvalidRequestException("size must be between 1 and 100"));
+
+        mockMvc.perform(get("/api/videos/42/related").param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("size must be between 1 and 100"));
     }
 
     @Test
@@ -200,7 +303,10 @@ class VideosControllerTest {
                 0L,
                 0L,
                 "uuid.mp4",
-                "uuid.webp"
+                "uuid.webp",
+                false,
+                0L,
+                false
         );
 
         when(videoService.uploadVideo(any(), eq("Uploaded Video"), eq("Description of uploaded"), any(), any(), any(), eq("alice")))
@@ -238,7 +344,7 @@ class VideosControllerTest {
 
     private static VideoDetailDto updatedVideo() {
         return new VideoDetailDto(42L, "New title", "New description", List.of("cats", "funny"), List.of("Pets"),
-                "alice", Instant.parse("2026-10-25T10:00:00Z"), 5L, 1L, 2L, "42.mp4", "42.webp");
+                "alice", Instant.parse("2026-10-25T10:00:00Z"), 5L, 1L, 2L, "42.mp4", "42.webp", false, 0L, false);
     }
 
     @Test
@@ -384,5 +490,119 @@ class VideosControllerTest {
         assertThatThrownBy(() -> controller.updateVideo(1L, new VideoUpdateRequestDto("t", "d", List.of(), List.of()), null))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Authentication required");
+
+        assertThatThrownBy(() -> controller.deleteVideo(1L, null))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Authentication required");
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void deleteVideo_owner_returns204() throws Exception {
+        doNothing().when(videoService).deleteVideo(42L, "alice");
+
+        mockMvc.perform(delete("/api/videos/42"))
+                .andExpect(status().isNoContent());
+
+        verify(videoService).deleteVideo(42L, "alice");
+    }
+
+    @Test
+    @WithMockUser(username = "mallory")
+    void deleteVideo_anotherUser_returns403() throws Exception {
+        doThrow(new ForbiddenException("Only the owner can delete this video"))
+                .when(videoService).deleteVideo(42L, "mallory");
+
+        mockMvc.perform(delete("/api/videos/42"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Only the owner can delete this video"));
+    }
+
+    @Test
+    void deleteVideo_anonymous_returns401() throws Exception {
+        mockMvc.perform(delete("/api/videos/42"))
+                .andExpect(status().isUnauthorized());
+
+        verify(videoService, never()).deleteVideo(any(), any());
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void deleteVideo_notFound_returns404() throws Exception {
+        doThrow(new NotFoundException("Video not found with id 999"))
+                .when(videoService).deleteVideo(999L, "alice");
+
+        mockMvc.perform(delete("/api/videos/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Video not found with id 999"));
+    }
+
+    @Test
+    void likeVideo_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(put("/api/videos/42/like"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void likeVideo_authenticated_returns200() throws Exception {
+        when(videoService.likeVideo(42L)).thenReturn(new VideoLikeDto(42L, 10L, true));
+
+        mockMvc.perform(put("/api/videos/42/like"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.videoId").value(42))
+                .andExpect(jsonPath("$.likeCount").value(10))
+                .andExpect(jsonPath("$.likedByMe").value(true));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void likeVideo_notFound_returns404() throws Exception {
+        when(videoService.likeVideo(999L)).thenThrow(new NotFoundException("Video not found with id 999"));
+
+        mockMvc.perform(put("/api/videos/999/like"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Video not found with id 999"));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void likeVideo_concurrentDuplicate_returns200WithLikeStatus() throws Exception {
+        when(videoService.likeVideo(42L)).thenThrow(new DataIntegrityViolationException("duplicate key"));
+        when(videoService.getLikeStatus(42L)).thenReturn(new VideoLikeDto(42L, 10L, true));
+
+        mockMvc.perform(put("/api/videos/42/like"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.videoId").value(42))
+                .andExpect(jsonPath("$.likeCount").value(10))
+                .andExpect(jsonPath("$.likedByMe").value(true));
+    }
+
+    @Test
+    void unlikeVideo_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(delete("/api/videos/42/like"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void unlikeVideo_authenticated_returns200() throws Exception {
+        when(videoService.unlikeVideo(42L)).thenReturn(new VideoLikeDto(42L, 9L, false));
+
+        mockMvc.perform(delete("/api/videos/42/like"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.videoId").value(42))
+                .andExpect(jsonPath("$.likeCount").value(9))
+                .andExpect(jsonPath("$.likedByMe").value(false));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void unlikeVideo_notFound_returns404() throws Exception {
+        when(videoService.unlikeVideo(999L)).thenThrow(new NotFoundException("Video not found with id 999"));
+
+        mockMvc.perform(delete("/api/videos/999/like"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Video not found with id 999"));
     }
 }

@@ -1,17 +1,26 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { videoService } from '../services/videoService';
+import Icon from './Icon';
+import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
+import { translateCategory } from '../i18n/labels';
 
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100MB
 
+/** Values sent to the backend; only their labels are translated. */
+const CATEGORIES = ['Gaming', 'Music', 'Education', 'Entertainment', 'Sports', 'News', 'Technology', 'Other'];
+
+// Untranslated messages: translated at render so they follow language changes
 interface FormErrors {
-  file?: string;
-  title?: string;
-  description?: string;
-  thumbnail?: string;
+  file?: Message;
+  title?: Message;
+  description?: Message;
+  thumbnail?: Message;
 }
 
 export const UploadPage: React.FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [file, setFile] = useState<File | null>(null);
@@ -22,7 +31,8 @@ export const UploadPage: React.FC = () => {
   const [thumbnail, setThumbnail] = useState<File | null>(null);
 
   const [errors, setErrors] = useState<FormErrors>({});
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverErrorMessage, setServerError] = useState<Message | null>(null);
+  const serverError = renderMessage(serverErrorMessage);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
@@ -46,30 +56,30 @@ export const UploadPage: React.FC = () => {
     const newErrors: FormErrors = {};
 
     if (!file) {
-      newErrors.file = 'Video file is required';
+      newErrors.file = msg('upload.errors.fileRequired');
     } else {
       const isMp4Type = file.type === 'video/mp4';
       const isMp4Ext = file.name.toLowerCase().endsWith('.mp4');
       if (!isMp4Type && !isMp4Ext) {
-        newErrors.file = 'Only MP4 videos are supported';
+        newErrors.file = msg('upload.errors.fileType');
       } else if (file.size > MAX_FILE_SIZE_BYTES) {
-        newErrors.file = 'File size exceeds the 100MB limit';
+        newErrors.file = msg('upload.errors.fileSize');
       }
     }
 
     if (!title.trim()) {
-      newErrors.title = 'Title is required';
+      newErrors.title = msg('upload.errors.titleRequired');
     } else if (title.trim().length > 255) {
-      newErrors.title = 'Title must not exceed 255 characters';
+      newErrors.title = msg('upload.errors.titleTooLong');
     }
 
     if (!description.trim()) {
-      newErrors.description = 'Description is required';
+      newErrors.description = msg('upload.errors.descriptionRequired');
     }
 
     if (thumbnail) {
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(thumbnail.type)) {
-        newErrors.thumbnail = 'Thumbnail must be a PNG, JPG or WEBP image';
+        newErrors.thumbnail = msg('upload.errors.thumbnailType');
       }
     }
 
@@ -109,15 +119,8 @@ export const UploadPage: React.FC = () => {
       navigate(`/videos/${createdVideo.id}`);
     } catch (err: unknown) {
       setUploading(false);
-      let message = 'Failed to upload video';
-      if (err && typeof err === 'object') {
-        const errorObj = err as {
-          response?: { data?: { detail?: string; message?: string } };
-          message?: string;
-        };
-        message = errorObj.response?.data?.detail || errorObj.response?.data?.message || errorObj.message || message;
-      }
-      setServerError(message);
+      // Known 400/413 messages (invalid file type, title too long, file too big...) name the field to fix
+      setServerError(errorMsg(err, 'upload.failed'));
     }
   };
 
@@ -126,7 +129,7 @@ export const UploadPage: React.FC = () => {
       <div className="col-12 col-md-8 col-lg-6">
         <div className="card shadow-sm">
           <div className="card-body p-4">
-            <h1 className="h3 mb-4">Upload Video</h1>
+            <h1 className="h3 mb-4">{t('upload.title')}</h1>
 
             {serverError && (
               <div className="alert alert-danger" role="alert">
@@ -137,31 +140,31 @@ export const UploadPage: React.FC = () => {
             <form onSubmit={handleSubmit} noValidate>
               <div className="mb-3">
                 <label htmlFor="video-file" className="form-label">
-                  Video File <span className="text-danger">*</span>
+                  {t('upload.videoFile')} <span className="text-danger">*</span>
                 </label>
                 <input
                   type="file"
                   id="video-file"
-                  aria-label="Video File"
+                  aria-label={t('upload.videoFile')}
                   accept="video/mp4"
                   className={`form-control ${errors.file ? 'is-invalid' : ''}`}
                   onChange={handleFileChange}
                   disabled={uploading}
                 />
-                <div className="form-text">Supported format: MP4 (max 100MB)</div>
-                {errors.file && <div className="invalid-feedback d-block">{errors.file}</div>}
+                <div className="form-text">{t('upload.videoFileHelp')}</div>
+                {errors.file && <div className="invalid-feedback d-block">{renderMessage(errors.file)}</div>}
               </div>
 
               <div className="mb-3">
                 <label htmlFor="title" className="form-label">
-                  Title <span className="text-danger">*</span>
+                  {t('upload.videoTitle')} <span className="text-danger">*</span>
                 </label>
                 <input
                   type="text"
                   id="title"
-                  aria-label="Title"
+                  aria-label={t('upload.videoTitle')}
                   className={`form-control ${errors.title ? 'is-invalid' : ''}`}
-                  placeholder="Enter video title"
+                  placeholder={t('upload.titlePlaceholder')}
                   value={title}
                   onChange={(e) => {
                     setTitle(e.target.value);
@@ -169,19 +172,19 @@ export const UploadPage: React.FC = () => {
                   }}
                   disabled={uploading}
                 />
-                {errors.title && <div className="invalid-feedback d-block">{errors.title}</div>}
+                {errors.title && <div className="invalid-feedback d-block">{renderMessage(errors.title)}</div>}
               </div>
 
               <div className="mb-3">
                 <label htmlFor="description" className="form-label">
-                  Description <span className="text-danger">*</span>
+                  {t('upload.description')} <span className="text-danger">*</span>
                 </label>
                 <textarea
                   id="description"
-                  aria-label="Description"
+                  aria-label={t('upload.description')}
                   rows={4}
                   className={`form-control ${errors.description ? 'is-invalid' : ''}`}
-                  placeholder="Enter video description"
+                  placeholder={t('upload.descriptionPlaceholder')}
                   value={description}
                   onChange={(e) => {
                     setDescription(e.target.value);
@@ -189,19 +192,21 @@ export const UploadPage: React.FC = () => {
                   }}
                   disabled={uploading}
                 />
-                {errors.description && <div className="invalid-feedback d-block">{errors.description}</div>}
+                {errors.description && (
+                  <div className="invalid-feedback d-block">{renderMessage(errors.description)}</div>
+                )}
               </div>
 
               <div className="mb-3">
                 <label htmlFor="tags" className="form-label">
-                  Tags
+                  {t('upload.tags')}
                 </label>
                 <input
                   type="text"
                   id="tags"
-                  aria-label="Tags"
+                  aria-label={t('upload.tags')}
                   className="form-control"
-                  placeholder="e.g. gaming, funny, tutorial (comma separated)"
+                  placeholder={t('upload.tagsPlaceholder')}
                   value={tags}
                   onChange={(e) => setTags(e.target.value)}
                   disabled={uploading}
@@ -210,50 +215,47 @@ export const UploadPage: React.FC = () => {
 
               <div className="mb-3">
                 <label htmlFor="category" className="form-label">
-                  Category
+                  {t('upload.category')}
                 </label>
                 <select
                   id="category"
-                  aria-label="Category"
+                  aria-label={t('upload.category')}
                   className="form-select"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   disabled={uploading}
                 >
-                  <option value="">Select a category</option>
-                  <option value="Gaming">Gaming</option>
-                  <option value="Music">Music</option>
-                  <option value="Education">Education</option>
-                  <option value="Entertainment">Entertainment</option>
-                  <option value="Sports">Sports</option>
-                  <option value="News">News</option>
-                  <option value="Technology">Technology</option>
-                  <option value="Other">Other</option>
+                  <option value="">{t('upload.selectCategory')}</option>
+                  {CATEGORIES.map((value) => (
+                    <option key={value} value={value}>
+                      {translateCategory(value)}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="mb-4">
                 <label htmlFor="thumbnail-file" className="form-label">
-                  Thumbnail (Optional)
+                  {t('upload.thumbnailLabel')}
                 </label>
                 <input
                   type="file"
                   id="thumbnail-file"
-                  aria-label="Thumbnail"
+                  aria-label={t('upload.thumbnail')}
                   accept="image/png,image/jpeg,image/webp"
                   className={`form-control ${errors.thumbnail ? 'is-invalid' : ''}`}
                   onChange={handleThumbnailChange}
                   disabled={uploading}
                 />
-                <div className="form-text">Optional. If not provided, a thumbnail will be generated automatically.</div>
-                {errors.thumbnail && <div className="invalid-feedback d-block">{errors.thumbnail}</div>}
+                <div className="form-text">{t('upload.thumbnailHelp')}</div>
+                {errors.thumbnail && <div className="invalid-feedback d-block">{renderMessage(errors.thumbnail)}</div>}
               </div>
 
               {uploading && (
                 <div
                   className="progress mb-3"
                   role="progressbar"
-                  aria-label="Upload progress"
+                  aria-label={t('upload.progress')}
                   aria-valuenow={uploadProgress}
                   aria-valuemin={0}
                   aria-valuemax={100}
@@ -267,19 +269,22 @@ export const UploadPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="d-flex align-items-center">
+              <div className="d-flex align-items-center gap-2">
                 <button type="submit" className="btn btn-primary" disabled={uploading}>
                   {uploading ? (
                     <>
-                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
-                      Uploading...
+                      <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+                      {t('upload.uploading')}
                     </>
                   ) : (
-                    'Upload Video'
+                    <>
+                      <Icon name="upload" />
+                      {t('upload.submit')}
+                    </>
                   )}
                 </button>
-                <Link to="/" className="btn btn-outline-secondary ms-2" tabIndex={uploading ? -1 : 0}>
-                  Cancel
+                <Link to="/" className="btn btn-ghost" tabIndex={uploading ? -1 : 0}>
+                  {t('upload.cancel')}
                 </Link>
               </div>
             </form>

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import VideoEditForm from '../VideoEditForm';
 import { videoService } from '../../services/videoService';
 import type { VideoDetail } from '../../types/video';
+import i18n from '../../i18n';
 
 jest.mock('../../services/videoService', () => ({
   videoService: { updateVideo: jest.fn() },
@@ -81,8 +82,16 @@ describe('VideoEditForm', () => {
   it.each([
     [{ response: { status: 403 } }, 'You can only edit your own videos.'],
     [{ response: { status: 401 } }, 'Your session has expired. Please log in again.'],
-    [{ response: { status: 400, data: { detail: 'Tags must not be blank' } } }, 'Tags must not be blank'],
-    [new Error('Network Error'), 'Network Error'],
+    [{ response: { status: 400, data: { detail: 'Tags must not be blank' } } }, 'Tags cannot be empty.'],
+    [
+      { response: { status: 400, data: { detail: 'Title must not exceed 255 characters' } } },
+      'The title cannot exceed 255 characters.',
+    ],
+    [
+      { response: { status: 400, data: { detail: 'Something else' } } },
+      'The request is not valid. Check the data and try again.',
+    ],
+    [new Error('Network Error'), 'Failed to save changes'],
   ])('shows the server error %#', async (error, message) => {
     mockedUpdate.mockRejectedValueOnce(error);
     const { onSaved } = renderForm();
@@ -114,5 +123,29 @@ describe('VideoEditForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onCancel).toHaveBeenCalled();
+  });
+
+  it('shows known categories translated but saves the stored values', async () => {
+    mockedUpdate.mockResolvedValueOnce(video);
+    await act(async () => {
+      await i18n.changeLanguage('es');
+    });
+    render(
+      <VideoEditForm
+        video={{ ...video, categories: ['Music', 'Documentary'] }}
+        onSaved={jest.fn()}
+        onCancel={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText('Música')).toBeInTheDocument();
+    expect(screen.getByText('Documentary')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quitar Música' })).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    });
+
+    expect(mockedUpdate).toHaveBeenCalledWith(42, expect.objectContaining({ categories: ['Music', 'Documentary'] }));
   });
 });

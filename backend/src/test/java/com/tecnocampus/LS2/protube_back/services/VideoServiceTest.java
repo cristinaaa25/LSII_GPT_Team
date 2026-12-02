@@ -2,9 +2,12 @@ package com.tecnocampus.LS2.protube_back.services;
 
 import com.tecnocampus.LS2.protube_back.domain.User;
 import com.tecnocampus.LS2.protube_back.domain.Video;
+import com.tecnocampus.LS2.protube_back.domain.VideoLike;
 import com.tecnocampus.LS2.protube_back.domain.VideoView;
+import com.tecnocampus.LS2.protube_back.dto.CategoryCountDto;
 import com.tecnocampus.LS2.protube_back.dto.PageDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoDetailDto;
+import com.tecnocampus.LS2.protube_back.dto.VideoLikeDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoSummaryDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoUpdateRequestDto;
 import com.tecnocampus.LS2.protube_back.exception.ForbiddenException;
@@ -12,11 +15,13 @@ import com.tecnocampus.LS2.protube_back.exception.InvalidRequestException;
 import com.tecnocampus.LS2.protube_back.exception.NotFoundException;
 import com.tecnocampus.LS2.protube_back.repository.CommentRepository;
 import com.tecnocampus.LS2.protube_back.repository.UserRepository;
+import com.tecnocampus.LS2.protube_back.repository.VideoLikeRepository;
 import com.tecnocampus.LS2.protube_back.repository.VideoRepository;
 import com.tecnocampus.LS2.protube_back.repository.VideoViewRepository;
 import com.tecnocampus.LS2.protube_back.security.UserPrincipal;
 import com.tecnocampus.LS2.protube_back.TestImages;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,6 +43,10 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +54,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -64,10 +74,25 @@ class VideoServiceTest {
     VideoViewRepository videoViewRepository;
 
     @Mock
+    VideoLikeRepository videoLikeRepository;
+
+    @Mock
     UserRepository userRepository;
 
-    @InjectMocks
     VideoService videoService;
+
+    @BeforeEach
+    void setUp() {
+        videoService = new VideoService(
+                videoRepository,
+                commentRepository,
+                videoViewRepository,
+                videoLikeRepository,
+                userRepository,
+                null,
+                "target/test-store/"
+        );
+    }
 
     @AfterEach
     void tearDown() {
@@ -107,6 +132,84 @@ class VideoServiceTest {
     }
 
     @Test
+    void getVideosSortsOldestFirst() {
+        when(videoRepository.findAllBy(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        videoService.getVideos(0, 12, null, "oldest");
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(videoRepository).findAllBy(captor.capture());
+        assertThat(captor.getValue()).isEqualTo(
+                PageRequest.of(0, 12, Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"))));
+    }
+
+    @Test
+    void getVideosSortsViewsFirst() {
+        when(videoRepository.findAllBy(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        videoService.getVideos(0, 12, null, "views");
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(videoRepository).findAllBy(captor.capture());
+        assertThat(captor.getValue()).isEqualTo(
+                PageRequest.of(0, 12, Sort.by(Sort.Order.desc("viewCount"), Sort.Order.desc("id"))));
+    }
+
+    @Test
+    void getVideosSortsLikesFirst() {
+        when(videoRepository.findAllBy(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        videoService.getVideos(0, 12, null, "likes");
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(videoRepository).findAllBy(captor.capture());
+        assertThat(captor.getValue()).isEqualTo(
+                PageRequest.of(0, 12, Sort.by(Sort.Order.desc("likeCount"), Sort.Order.desc("id"))));
+    }
+
+    @Test
+    void getVideosRejectsUnknownSort() {
+        assertThatThrownBy(() -> videoService.getVideos(0, 12, null, "invalid"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("Unknown sort: invalid");
+        verifyNoInteractions(videoRepository);
+    }
+
+    @Test
+    void getVideosFiltersByCategoryIgnoreCase() {
+        User author = new User("channel", "c@example.com", "!");
+        Video video = new Video("Music Video", "desc", "1.mp4", "1.webp", 180.0, 1920, 1080, author);
+        video.setId(10L);
+        when(videoRepository.findByCategoryIgnoreCase(eq("music"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(video), PageRequest.of(0, 12), 1));
+
+        PageDto<VideoSummaryDto> result = videoService.getVideos(0, 12, "  music  ", "newest");
+
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().get(0).id()).isEqualTo(10L);
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(videoRepository).findByCategoryIgnoreCase(eq("music"), captor.capture());
+        assertThat(captor.getValue().getSort()).isEqualTo(
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+    }
+
+    @Test
+    void getCategoriesMapsRepositoryCounts() {
+        List<Object[]> rawCounts = new ArrayList<>();
+        rawCounts.add(new Object[]{"Gaming", 10L});
+        rawCounts.add(new Object[]{"Music", 5L});
+        when(videoRepository.findCategoryCounts()).thenReturn(rawCounts);
+
+        List<CategoryCountDto> categories = videoService.getCategories();
+
+        assertThat(categories).containsExactly(
+                new CategoryCountDto("Gaming", 10L),
+                new CategoryCountDto("Music", 5L)
+        );
+        verify(videoRepository).findCategoryCounts();
+    }
+
+    @Test
     void getVideosRejectsNegativePage() {
         assertThatThrownBy(() -> videoService.getVideos(-1, 12))
                 .isInstanceOf(InvalidRequestException.class);
@@ -128,7 +231,7 @@ class VideoServiceTest {
                 new User("channel", "c@example.com", "!"));
         video.setId(7L);
         video.setViewCount(5L);
-        when(videoRepository.search("%cat%", PageRequest.of(1, 5)))
+        when(videoRepository.search("%cat%", "cat%", "% cat%", PageRequest.of(1, 5)))
                 .thenReturn(new PageImpl<>(List.of(video), PageRequest.of(1, 5), 6));
 
         PageDto<VideoSummaryDto> result = videoService.searchVideos("  CAT ", 1, 5);
@@ -139,7 +242,7 @@ class VideoServiceTest {
 
     @Test
     void searchVideosReturnsEmptyPageWhenNothingMatches() {
-        when(videoRepository.search("%zzz%", PageRequest.of(0, 12))).thenReturn(Page.empty(PageRequest.of(0, 12)));
+        when(videoRepository.search("%zzz%", "zzz%", "% zzz%", PageRequest.of(0, 12))).thenReturn(Page.empty(PageRequest.of(0, 12)));
 
         PageDto<VideoSummaryDto> result = videoService.searchVideos("zzz", 0, 12);
 
@@ -156,7 +259,7 @@ class VideoServiceTest {
 
         verify(videoRepository, times(2)).findAllBy(
                 PageRequest.of(0, 12, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
-        verify(videoRepository, never()).search(any(), any());
+        verify(videoRepository, never()).search(any(), any(), any(), any());
     }
 
     @Test
@@ -166,6 +269,16 @@ class VideoServiceTest {
         assertThatThrownBy(() -> videoService.searchVideos("", 0, 0))
                 .isInstanceOf(InvalidRequestException.class);
         verifyNoInteractions(videoRepository);
+    }
+
+    @Test
+    void searchVideosEscapesWildcardsInEveryPattern() {
+        when(videoRepository.search(any(), any(), any(), any())).thenReturn(Page.empty(PageRequest.of(0, 12)));
+
+        videoService.searchVideos(" 50%_Off\\ ", 0, 12);
+
+        verify(videoRepository).search("%50\\%\\_off\\\\%", "50\\%\\_off\\\\%", "% 50\\%\\_off\\\\%",
+                PageRequest.of(0, 12));
     }
 
     @Test
@@ -199,6 +312,53 @@ class VideoServiceTest {
         assertThat(result.commentCount()).isEqualTo(5L);
         assertThat(result.videoUrl()).isEqualTo("42.mp4");
         assertThat(result.thumbnailUrl()).isEqualTo("42.webp");
+        assertThat(result.likedByMe()).isFalse();
+    }
+
+    @Test
+    void getVideoReturnsLikedByMeTrueWhenUserLiked() {
+        User author = new User("alice", "alice@example.com", "password");
+        Video video = new Video("Funny cats", "Cute pets", "42.mp4", "42.webp", 12.0, 1920, 1080, author);
+        video.setId(42L);
+
+        User liker = new User("liker", "liker@example.com", "password");
+        liker.setId(99L);
+
+        UserPrincipal principal = UserPrincipal.fromUser(liker);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        when(userRepository.findById(99L)).thenReturn(Optional.of(liker));
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(commentRepository.countByVideoId(42L)).thenReturn(0L);
+        when(videoLikeRepository.existsByVideoIdAndUserId(42L, 99L)).thenReturn(true);
+
+        VideoDetailDto result = videoService.getVideo(42L);
+
+        assertThat(result.likedByMe()).isTrue();
+    }
+
+    @Test
+    void getVideoReturnsLikedByMeFalseWhenUserNotLiked() {
+        User author = new User("alice", "alice@example.com", "password");
+        Video video = new Video("Funny cats", "Cute pets", "42.mp4", "42.webp", 12.0, 1920, 1080, author);
+        video.setId(42L);
+
+        User visitor = new User("visitor", "visitor@example.com", "password");
+        visitor.setId(100L);
+
+        UserPrincipal principal = UserPrincipal.fromUser(visitor);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        when(userRepository.findById(100L)).thenReturn(Optional.of(visitor));
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(commentRepository.countByVideoId(42L)).thenReturn(0L);
+        when(videoLikeRepository.existsByVideoIdAndUserId(42L, 100L)).thenReturn(false);
+
+        VideoDetailDto result = videoService.getVideo(42L);
+
+        assertThat(result.likedByMe()).isFalse();
     }
 
     @Test
@@ -259,6 +419,99 @@ class VideoServiceTest {
         verify(videoViewRepository).save(viewCaptor.capture());
         assertThat(viewCaptor.getValue().getVideo()).isEqualTo(video);
         assertThat(viewCaptor.getValue().getViewer()).isEqualTo(viewer);
+    }
+
+    @Test
+    void registerViewIgnoresDuplicateViewFromSameUserInsideWindow() {
+        Video video = new Video("Cats", "42.mp4", new User("u", "u@e.com", "p"));
+        video.setId(42L);
+        video.setViewCount(10L);
+
+        User viewer = new User("viewerUser", "viewer@e.com", "p");
+        viewer.setId(99L);
+        UserPrincipal principal = UserPrincipal.fromUser(viewer);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        Instant t0 = Instant.parse("2026-11-20T10:00:00Z");
+        Clock fixedClock = Clock.fixed(t0, ZoneOffset.UTC);
+        VideoService serviceWithClock = new VideoService(
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository,
+                "target/test-store/", 30L, fixedClock
+        );
+
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(userRepository.findById(99L)).thenReturn(Optional.of(viewer));
+        when(videoViewRepository.existsByVideoIdAndViewerIdAndViewedAtGreaterThanEqual(42L, 99L, t0.minus(Duration.ofMinutes(30))))
+                .thenReturn(true);
+
+        serviceWithClock.registerView(42L);
+
+        assertThat(video.getViewCount()).isEqualTo(10L);
+        verify(videoViewRepository, never()).save(any());
+        verify(videoRepository, never()).save(any());
+    }
+
+    @Test
+    void registerViewAllowsSecondViewFromSameUserOutsideWindow() {
+        Video video = new Video("Cats", "42.mp4", new User("u", "u@e.com", "p"));
+        video.setId(42L);
+        video.setViewCount(10L);
+
+        User viewer = new User("viewerUser", "viewer@e.com", "p");
+        viewer.setId(99L);
+        UserPrincipal principal = UserPrincipal.fromUser(viewer);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        Instant t1 = Instant.parse("2026-11-20T10:31:00Z");
+        Clock fixedClock = Clock.fixed(t1, ZoneOffset.UTC);
+        VideoService serviceWithClock = new VideoService(
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository,
+                "target/test-store/", 30L, fixedClock
+        );
+
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(userRepository.findById(99L)).thenReturn(Optional.of(viewer));
+        when(videoViewRepository.existsByVideoIdAndViewerIdAndViewedAtGreaterThanEqual(42L, 99L, t1.minus(Duration.ofMinutes(30))))
+                .thenReturn(false);
+
+        serviceWithClock.registerView(42L);
+
+        assertThat(video.getViewCount()).isEqualTo(11L);
+        verify(videoViewRepository).save(any(VideoView.class));
+        verify(videoRepository).save(video);
+    }
+
+    @Test
+    void registerViewAllowsDifferentUsersInsideWindow() {
+        Video video = new Video("Cats", "42.mp4", new User("u", "u@e.com", "p"));
+        video.setId(42L);
+        video.setViewCount(10L);
+
+        User viewerB = new User("userB", "b@e.com", "p");
+        viewerB.setId(100L);
+        UserPrincipal principal = UserPrincipal.fromUser(viewerB);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        Instant t0 = Instant.parse("2026-11-20T10:10:00Z");
+        Clock fixedClock = Clock.fixed(t0, ZoneOffset.UTC);
+        VideoService serviceWithClock = new VideoService(
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository,
+                "target/test-store/", 30L, fixedClock
+        );
+
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(userRepository.findById(100L)).thenReturn(Optional.of(viewerB));
+        when(videoViewRepository.existsByVideoIdAndViewerIdAndViewedAtGreaterThanEqual(42L, 100L, t0.minus(Duration.ofMinutes(30))))
+                .thenReturn(false);
+
+        serviceWithClock.registerView(42L);
+
+        assertThat(video.getViewCount()).isEqualTo(11L);
+        verify(videoViewRepository).save(any(VideoView.class));
+        verify(videoRepository).save(video);
     }
 
     @Test
@@ -619,5 +872,376 @@ class VideoServiceTest {
     void normalizeLabelsTrimsAndDropsCaseInsensitiveDuplicates() {
         assertThat(VideoService.normalizeLabels(List.of(" Cats", "cats ", "Dogs", "CATS")))
                 .containsExactly("Cats", "Dogs");
+    }
+
+    @Test
+    void likeVideoRejectsNullId() {
+        assertThatThrownBy(() -> videoService.likeVideo(null))
+                .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void likeVideoThrowsNotFoundWhenVideoDoesNotExist() {
+        when(videoRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> videoService.likeVideo(999L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Video not found with id 999");
+    }
+
+    @Test
+    void likeVideoThrowsBadCredentialsWhenAnonymous() {
+        Video video = new Video();
+        video.setId(42L);
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+
+        assertThatThrownBy(() -> videoService.likeVideo(42L))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Authentication required");
+    }
+
+    @Test
+    void likeVideoIncrementsCountAndSavesLike() {
+        User author = new User("alice", "alice@example.com", "password");
+        Video video = new Video("Cats", "desc", "url", "thumb", 10.0, 100, 100, author);
+        video.setId(42L);
+        video.setLikeCount(5L);
+
+        User liker = new User("bob", "bob@example.com", "password");
+        liker.setId(2L);
+
+        UserPrincipal principal = UserPrincipal.fromUser(liker);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(liker));
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(videoLikeRepository.existsByVideoIdAndUserId(42L, 2L)).thenReturn(false);
+        when(videoRepository.findLikeCountById(42L)).thenReturn(6L);
+
+        VideoLikeDto result = videoService.likeVideo(42L);
+
+        assertThat(result.videoId()).isEqualTo(42L);
+        assertThat(result.likeCount()).isEqualTo(6L);
+        assertThat(result.likedByMe()).isTrue();
+
+        verify(videoLikeRepository).saveAndFlush(any(VideoLike.class));
+        verify(videoRepository).incrementLikeCount(42L);
+        verify(videoRepository, never()).save(any());
+    }
+
+    @Test
+    void likeVideoIsIdempotentWhenAlreadyLiked() {
+        User author = new User("alice", "alice@example.com", "password");
+        Video video = new Video("Cats", "desc", "url", "thumb", 10.0, 100, 100, author);
+        video.setId(42L);
+        video.setLikeCount(5L);
+
+        User liker = new User("bob", "bob@example.com", "password");
+        liker.setId(2L);
+
+        UserPrincipal principal = UserPrincipal.fromUser(liker);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(liker));
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(videoLikeRepository.existsByVideoIdAndUserId(42L, 2L)).thenReturn(true);
+        when(videoRepository.findLikeCountById(42L)).thenReturn(5L);
+
+        VideoLikeDto result = videoService.likeVideo(42L);
+
+        assertThat(result.videoId()).isEqualTo(42L);
+        assertThat(result.likeCount()).isEqualTo(5L);
+        assertThat(result.likedByMe()).isTrue();
+
+        verify(videoLikeRepository, never()).saveAndFlush(any());
+        verify(videoRepository, never()).incrementLikeCount(any());
+    }
+
+    @Test
+    void unlikeVideoRejectsNullId() {
+        assertThatThrownBy(() -> videoService.unlikeVideo(null))
+                .isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void unlikeVideoThrowsNotFoundWhenVideoDoesNotExist() {
+        when(videoRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> videoService.unlikeVideo(999L))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Video not found with id 999");
+    }
+
+    @Test
+    void unlikeVideoThrowsBadCredentialsWhenAnonymous() {
+        Video video = new Video();
+        video.setId(42L);
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+
+        assertThatThrownBy(() -> videoService.unlikeVideo(42L))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Authentication required");
+    }
+
+    @Test
+    void unlikeVideoDecrementsCountAndDeletesLike() {
+        User author = new User("alice", "alice@example.com", "password");
+        Video video = new Video("Cats", "desc", "url", "thumb", 10.0, 100, 100, author);
+        video.setId(42L);
+        video.setLikeCount(5L);
+
+        User liker = new User("bob", "bob@example.com", "password");
+        liker.setId(2L);
+
+        UserPrincipal principal = UserPrincipal.fromUser(liker);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(liker));
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(videoLikeRepository.deleteByVideoIdAndUserId(42L, 2L)).thenReturn(1);
+        when(videoRepository.findLikeCountById(42L)).thenReturn(4L);
+
+        VideoLikeDto result = videoService.unlikeVideo(42L);
+
+        assertThat(result.videoId()).isEqualTo(42L);
+        assertThat(result.likeCount()).isEqualTo(4L);
+        assertThat(result.likedByMe()).isFalse();
+
+        verify(videoRepository).decrementLikeCount(42L);
+        verify(videoRepository, never()).save(any());
+    }
+
+    @Test
+    void unlikeVideoIsIdempotentWhenNotLiked() {
+        User author = new User("alice", "alice@example.com", "password");
+        Video video = new Video("Cats", "desc", "url", "thumb", 10.0, 100, 100, author);
+        video.setId(42L);
+        video.setLikeCount(5L);
+
+        User liker = new User("bob", "bob@example.com", "password");
+        liker.setId(2L);
+
+        UserPrincipal principal = UserPrincipal.fromUser(liker);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(liker));
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(videoLikeRepository.deleteByVideoIdAndUserId(42L, 2L)).thenReturn(0);
+        when(videoRepository.findLikeCountById(42L)).thenReturn(5L);
+
+        VideoLikeDto result = videoService.unlikeVideo(42L);
+
+        assertThat(result.videoId()).isEqualTo(42L);
+        assertThat(result.likeCount()).isEqualTo(5L);
+        assertThat(result.likedByMe()).isFalse();
+
+        verify(videoRepository, never()).decrementLikeCount(any());
+    }
+
+    @Test
+    void unlikeVideoNeverDecrementsBelowZero() {
+        User author = new User("alice", "alice@example.com", "password");
+        Video video = new Video("Cats", "desc", "url", "thumb", 10.0, 100, 100, author);
+        video.setId(42L);
+        video.setLikeCount(0L);
+
+        User liker = new User("bob", "bob@example.com", "password");
+        liker.setId(2L);
+
+        UserPrincipal principal = UserPrincipal.fromUser(liker);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(liker));
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(videoLikeRepository.deleteByVideoIdAndUserId(42L, 2L)).thenReturn(1);
+        when(videoRepository.findLikeCountById(42L)).thenReturn(0L);
+
+        VideoLikeDto result = videoService.unlikeVideo(42L);
+
+        // The floor at zero is applied by VideoRepository.decrementLikeCount (see VideoRepositoryTest)
+        assertThat(result.likeCount()).isEqualTo(0L);
+        verify(videoRepository).decrementLikeCount(42L);
+    }
+
+    @Test
+    void getLikeStatusReturnsCorrectState() {
+        Video video = new Video();
+        video.setId(42L);
+        video.setLikeCount(15L);
+
+        User liker = new User("bob", "bob@example.com", "password");
+        liker.setId(2L);
+
+        UserPrincipal principal = UserPrincipal.fromUser(liker);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(liker));
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+        when(videoLikeRepository.existsByVideoIdAndUserId(42L, 2L)).thenReturn(true);
+
+        VideoLikeDto status = videoService.getLikeStatus(42L);
+
+        assertThat(status.videoId()).isEqualTo(42L);
+        assertThat(status.likeCount()).isEqualTo(15L);
+        assertThat(status.likedByMe()).isTrue();
+    }
+
+    @Test
+    void deleteVideo_owner_deletesVideoAndFiles(@TempDir Path tempDir) throws IOException {
+        Path storePath = tempDir.resolve("store");
+        Files.createDirectories(storePath);
+        Path vidFile = storePath.resolve("vid42.mp4");
+        Path thumbFile = storePath.resolve("vid42.webp");
+        Files.writeString(vidFile, "video content");
+        Files.writeString(thumbFile, "thumb content");
+
+        VideoService service = new VideoService(
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
+                storePath.toString()
+        );
+
+        User owner = new User("alice", "alice@example.com", "pass");
+        Video video = new Video("Title", "vid42.mp4", owner);
+        video.setId(42L);
+        video.setThumbnailUrl("vid42.webp");
+
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+
+        service.deleteVideo(42L, "alice");
+
+        verify(videoRepository).delete(video);
+        assertThat(Files.exists(vidFile)).isFalse();
+        assertThat(Files.exists(thumbFile)).isFalse();
+    }
+
+    @Test
+    void deleteVideo_notOwner_throwsForbidden() {
+        User owner = new User("alice", "alice@example.com", "pass");
+        Video video = new Video("Title", "vid.mp4", owner);
+        video.setId(42L);
+
+        when(videoRepository.findById(42L)).thenReturn(Optional.of(video));
+
+        assertThatThrownBy(() -> videoService.deleteVideo(42L, "mallory"))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessage("Only the owner can delete this video");
+
+        verify(videoRepository, never()).delete(any());
+    }
+
+    @Test
+    void deleteVideo_notFound_throwsNotFound() {
+        when(videoRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> videoService.deleteVideo(999L, "alice"))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Video not found with id 999");
+
+        verify(videoRepository, never()).delete(any());
+    }
+
+    @Test
+    void deleteVideo_anonymous_throwsBadCredentials() {
+        assertThatThrownBy(() -> videoService.deleteVideo(42L, null))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Authentication required");
+
+        assertThatThrownBy(() -> videoService.deleteVideo(42L, "   "))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Authentication required");
+
+        verifyNoInteractions(videoRepository);
+    }
+
+    @Test
+    void deleteVideo_nullId_throwsInvalidRequest() {
+        assertThatThrownBy(() -> videoService.deleteVideo(null, "alice"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Video id must not be null");
+
+        verifyNoInteractions(videoRepository);
+    }
+
+    @Test
+    void deleteStoreFile_missingFile_doesNotThrow(@TempDir Path tempDir) {
+        VideoService service = new VideoService(
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
+                tempDir.toString()
+        );
+
+        service.deleteStoreFile("nonexistent.mp4");
+        service.deleteStoreFile(null);
+        service.deleteStoreFile("");
+        service.deleteStoreFile("https://example.com/video.mp4");
+    }
+
+    @Test
+    void deleteStoreFile_neverDeletesOutsideTheStore(@TempDir Path tempDir) throws IOException {
+        Path store = Files.createDirectory(tempDir.resolve("store"));
+        Path outside = Files.writeString(tempDir.resolve("outside.txt"), "keep me");
+        Path inside = Files.writeString(store.resolve("inside.mp4"), "video");
+        VideoService service = new VideoService(
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
+                store.toString()
+        );
+
+        service.deleteStoreFile("../outside.txt");
+        service.deleteStoreFile("/media/../outside.txt");
+        service.deleteStoreFile(".");
+        service.deleteStoreFile("/media/inside.mp4");
+
+        assertThat(outside).exists();
+        assertThat(store).exists();
+        assertThat(inside).doesNotExist();
+    }
+
+    @Test
+    void getRelatedVideos_returnsRepositoryResults() {
+        List<VideoSummaryDto> expected = List.of(
+                new VideoSummaryDto(2L, "Related 1", "bob", 40.0, 500L, "2.webp"),
+                new VideoSummaryDto(3L, "Related 2", "carol", 25.0, 200L, "3.webp")
+        );
+        when(videoRepository.existsById(42L)).thenReturn(true);
+        when(videoRepository.findRelatedVideos(42L, PageRequest.of(0, 8))).thenReturn(expected);
+
+        List<VideoSummaryDto> actual = videoService.getRelatedVideos(42L, 8);
+
+        assertThat(actual).isEqualTo(expected);
+        verify(videoRepository).existsById(42L);
+        verify(videoRepository).findRelatedVideos(42L, PageRequest.of(0, 8));
+    }
+
+    @Test
+    void getRelatedVideos_unknownId_throwsNotFound() {
+        when(videoRepository.existsById(999L)).thenReturn(false);
+
+        assertThatThrownBy(() -> videoService.getRelatedVideos(999L, 8))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Video not found with id 999");
+
+        verify(videoRepository, never()).findRelatedVideos(any(), any());
+    }
+
+    @Test
+    void getRelatedVideos_invalidInput_throwsInvalidRequest() {
+        assertThatThrownBy(() -> videoService.getRelatedVideos(null, 8))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Video id must not be null");
+
+        assertThatThrownBy(() -> videoService.getRelatedVideos(42L, 0))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("size must be between 1 and " + VideoService.MAX_PAGE_SIZE);
+
+        assertThatThrownBy(() -> videoService.getRelatedVideos(42L, VideoService.MAX_PAGE_SIZE + 1))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("size must be between 1 and " + VideoService.MAX_PAGE_SIZE);
+
+        verifyNoInteractions(videoRepository);
     }
 }

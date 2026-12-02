@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { VideoAnalytics } from '../types/analytics';
-import { formatDate, formatDuration } from '../utils/format';
+import { formatDate, formatDuration, formatNumber } from '../utils/format';
 import { getEnv } from '../utils/Env';
 
 interface Props {
@@ -20,6 +21,7 @@ const resolveThumbnail = (url: string | null | undefined): string | undefined =>
 };
 
 export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
+  const { t } = useTranslation();
   const [sortField, setSortField] = useState<SortField>('views');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
 
@@ -67,11 +69,11 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
   };
 
   return (
-    <div className="card shadow-sm">
+    <div className="card shadow-sm overflow-hidden">
       <div className="card-body p-0">
         <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0" aria-label="Per-video analytics">
-            <thead className="table-light">
+          <table className="table table-hover align-middle mb-0" aria-label={t('analytics.table.label')}>
+            <thead className="pt-thead">
               <tr>
                 <th
                   scope="col"
@@ -80,7 +82,7 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                   style={{ cursor: 'pointer', minWidth: '240px' }}
                   aria-sort={sortField === 'title' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  Video {renderSortIndicator('title')}
+                  {t('analytics.table.video')} {renderSortIndicator('title')}
                 </th>
                 <th
                   scope="col"
@@ -89,7 +91,7 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                   style={{ cursor: 'pointer', minWidth: '130px' }}
                   aria-sort={sortField === 'uploadDate' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  Date {renderSortIndicator('uploadDate')}
+                  {t('analytics.table.date')} {renderSortIndicator('uploadDate')}
                 </th>
                 <th
                   scope="col"
@@ -98,7 +100,7 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                   style={{ cursor: 'pointer', minWidth: '100px' }}
                   aria-sort={sortField === 'duration' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  Duration {renderSortIndicator('duration')}
+                  {t('analytics.table.duration')} {renderSortIndicator('duration')}
                 </th>
                 <th
                   scope="col"
@@ -108,7 +110,7 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                   style={{ cursor: 'pointer', minWidth: '100px' }}
                   aria-sort={sortField === 'views' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  Views {renderSortIndicator('views')}
+                  {t('analytics.table.views')} {renderSortIndicator('views')}
                 </th>
                 <th
                   scope="col"
@@ -118,7 +120,7 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                   style={{ cursor: 'pointer', minWidth: '100px' }}
                   aria-sort={sortField === 'likes' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  Likes {renderSortIndicator('likes')}
+                  {t('analytics.table.likes')} {renderSortIndicator('likes')}
                 </th>
                 <th
                   scope="col"
@@ -128,7 +130,7 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                   style={{ cursor: 'pointer', minWidth: '110px' }}
                   aria-sort={sortField === 'comments' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  Comments {renderSortIndicator('comments')}
+                  {t('analytics.table.comments')} {renderSortIndicator('comments')}
                 </th>
               </tr>
             </thead>
@@ -143,27 +145,26 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                           style={{
                             width: '80px',
                             height: '45px',
-                            backgroundColor: '#212529',
+                            backgroundColor: 'var(--pt-surface-2)',
                             overflow: 'hidden',
                             borderRadius: '4px',
                             flexShrink: 0,
                           }}
                         >
                           {thumb ? (
-                            <img
-                              src={thumb}
-                              alt={video.title}
-                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            />
+                            <img src={thumb} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (
-                            <div className="d-flex w-100 h-100 justify-content-center align-items-center text-white-50">
+                            <div
+                              className="d-flex w-100 h-100 justify-content-center align-items-center pt-thumb-placeholder"
+                              aria-hidden="true"
+                            >
                               ▶
                             </div>
                           )}
                         </div>
                         <Link
                           to={`/videos/${video.id}`}
-                          className="text-decoration-none text-dark fw-semibold text-truncate d-inline-block"
+                          className="text-decoration-none text-body fw-semibold text-truncate d-inline-block"
                           style={{ maxWidth: '320px' }}
                           title={video.title}
                         >
@@ -173,9 +174,9 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                     </td>
                     <td className="text-muted small">{formatDate(video.uploadDate)}</td>
                     <td className="text-muted small">{formatDuration(video.duration)}</td>
-                    <td className="text-end fw-semibold">{video.views.toLocaleString()}</td>
-                    <td className="text-end">{video.likes.toLocaleString()}</td>
-                    <td className="text-end">{video.comments.toLocaleString()}</td>
+                    <td className="text-end fw-semibold">{formatNumber(video.views)}</td>
+                    <td className="text-end">{formatNumber(video.likes)}</td>
+                    <td className="text-end">{formatNumber(video.comments)}</td>
                   </tr>
                 );
               })}

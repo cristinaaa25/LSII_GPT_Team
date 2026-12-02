@@ -2,16 +2,21 @@ package com.tecnocampus.LS2.protube_back.services;
 
 import com.tecnocampus.LS2.protube_back.domain.User;
 import com.tecnocampus.LS2.protube_back.domain.Video;
+import com.tecnocampus.LS2.protube_back.domain.VideoLike;
 import com.tecnocampus.LS2.protube_back.domain.VideoView;
+import com.tecnocampus.LS2.protube_back.dto.CategoryCountDto;
 import com.tecnocampus.LS2.protube_back.dto.PageDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoDetailDto;
+import com.tecnocampus.LS2.protube_back.dto.VideoLikeDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoSummaryDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoUpdateRequestDto;
 import com.tecnocampus.LS2.protube_back.exception.ForbiddenException;
 import com.tecnocampus.LS2.protube_back.exception.InvalidRequestException;
 import com.tecnocampus.LS2.protube_back.exception.NotFoundException;
 import com.tecnocampus.LS2.protube_back.repository.CommentRepository;
+import com.tecnocampus.LS2.protube_back.repository.SubscriptionRepository;
 import com.tecnocampus.LS2.protube_back.repository.UserRepository;
+import com.tecnocampus.LS2.protube_back.repository.VideoLikeRepository;
 import com.tecnocampus.LS2.protube_back.repository.VideoRepository;
 import com.tecnocampus.LS2.protube_back.repository.VideoViewRepository;
 import com.tecnocampus.LS2.protube_back.security.UserPrincipal;
@@ -19,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -26,13 +32,19 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
+
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -63,32 +75,113 @@ public class VideoService {
             "image/webp", ".webp");
 
     static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+    static final Sort OLDEST_FIRST = Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));
+    static final Sort VIEWS_FIRST = Sort.by(Sort.Order.desc("viewCount"), Sort.Order.desc("id"));
+    static final Sort LIKES_FIRST = Sort.by(Sort.Order.desc("likeCount"), Sort.Order.desc("id"));
 
     private final VideoRepository videoRepository;
     private final CommentRepository commentRepository;
     private final VideoViewRepository videoViewRepository;
+    private final VideoLikeRepository videoLikeRepository;
     private final UserRepository userRepository;
+    private final SubscriptionRepository subscriptionRepository;
     private final String storeDir;
+    private final long dedupMinutes;
+    private final Clock clock;
 
     @Autowired
     public VideoService(
             VideoRepository videoRepository,
             CommentRepository commentRepository,
             VideoViewRepository videoViewRepository,
+            VideoLikeRepository videoLikeRepository,
             UserRepository userRepository,
-            @Value("${pro_tube.store.dir:target/test-store/}") String storeDir) {
+            SubscriptionRepository subscriptionRepository,
+            @Value("${pro_tube.store.dir:target/test-store/}") String storeDir,
+            @Value("${pro_tube.views.dedup-minutes:30}") long dedupMinutes,
+            @Autowired(required = false) Clock clock) {
         this.videoRepository = videoRepository;
         this.commentRepository = commentRepository;
         this.videoViewRepository = videoViewRepository;
+        this.videoLikeRepository = videoLikeRepository;
         this.userRepository = userRepository;
+        this.subscriptionRepository = subscriptionRepository;
         this.storeDir = storeDir != null ? storeDir : "target/test-store/";
+        this.dedupMinutes = dedupMinutes;
+        this.clock = clock != null ? clock : Clock.systemUTC();
+    }
+
+    public VideoService(
+            VideoRepository videoRepository,
+            CommentRepository commentRepository,
+            VideoViewRepository videoViewRepository,
+            VideoLikeRepository videoLikeRepository,
+            UserRepository userRepository,
+            SubscriptionRepository subscriptionRepository,
+            String storeDir) {
+        this(videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository,
+                subscriptionRepository, storeDir, 30L, Clock.systemUTC());
+    }
+
+    public VideoService(
+            VideoRepository videoRepository,
+            CommentRepository commentRepository,
+            VideoViewRepository videoViewRepository,
+            VideoLikeRepository videoLikeRepository,
+            UserRepository userRepository,
+            String storeDir,
+            long dedupMinutes,
+            Clock clock) {
+        this(videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
+                storeDir, dedupMinutes, clock);
+    }
+
+    public VideoService(
+            VideoRepository videoRepository,
+            CommentRepository commentRepository,
+            VideoViewRepository videoViewRepository,
+            UserRepository userRepository,
+            String storeDir) {
+        this(videoRepository, commentRepository, videoViewRepository, null, userRepository, null, storeDir);
+    }
+
+    static Sort resolveSort(String sort) {
+        if (sort == null || sort.isBlank() || sort.equalsIgnoreCase("newest")) {
+            return NEWEST_FIRST;
+        }
+        String normalized = sort.trim().toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "oldest" -> OLDEST_FIRST;
+            case "views" -> VIEWS_FIRST;
+            case "likes" -> LIKES_FIRST;
+            default -> throw new InvalidRequestException("Unknown sort: " + sort);
+        };
     }
 
     @Transactional(readOnly = true)
     public PageDto<VideoSummaryDto> getVideos(int page, int size) {
+        return getVideos(page, size, null, "newest");
+    }
+
+    @Transactional(readOnly = true)
+    public PageDto<VideoSummaryDto> getVideos(int page, int size, String category, String sort) {
         validatePage(page, size);
-        return PageDto.from(videoRepository.findAllBy(PageRequest.of(page, size, NEWEST_FIRST))
-                .map(VideoService::toSummary));
+        Sort sortOrder = resolveSort(sort);
+        PageRequest pageRequest = PageRequest.of(page, size, sortOrder);
+        Page<Video> videoPage;
+        if (category == null || category.isBlank()) {
+            videoPage = videoRepository.findAllBy(pageRequest);
+        } else {
+            videoPage = videoRepository.findByCategoryIgnoreCase(category.trim(), pageRequest);
+        }
+        return PageDto.from(videoPage.map(VideoService::toSummary));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CategoryCountDto> getCategories() {
+        return videoRepository.findCategoryCounts().stream()
+                .map(row -> new CategoryCountDto((String) row[0], ((Number) row[1]).longValue()))
+                .toList();
     }
 
     /** Ranked search over title, tags and description; a blank query returns the whole catalog. */
@@ -99,17 +192,23 @@ public class VideoService {
             return getVideos(page, size);
         }
         // The query already orders by relevance, so the page request must stay unsorted
-        return PageDto.from(videoRepository.search(toLikePattern(query), PageRequest.of(page, size))
+        String escaped = escapeLike(query);
+        return PageDto.from(videoRepository.search(toLikePattern(query), escaped + "%", "% " + escaped + "%",
+                        PageRequest.of(page, size))
                 .map(VideoService::toSummary));
     }
 
     /** Lower-cases the query, escapes LIKE wildcards so they match literally and wraps it in {@code %}. */
     static String toLikePattern(String query) {
-        String escaped = query.trim().toLowerCase(Locale.ROOT)
+        return "%" + escapeLike(query) + "%";
+    }
+
+    /** Trims and lower-cases the query and escapes {@code \}, {@code %} and {@code _} with a backslash. */
+    static String escapeLike(String query) {
+        return query.trim().toLowerCase(Locale.ROOT)
                 .replace("\\", "\\\\")
                 .replace("%", "\\%")
                 .replace("_", "\\_");
-        return "%" + escaped + "%";
     }
 
     static void validatePage(int page, int size) {
@@ -129,7 +228,29 @@ public class VideoService {
         Video video = videoRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Video not found with id " + id));
         long commentCount = commentRepository.countByVideoId(id);
-        return toDetail(video, commentCount);
+        User currentUser = findCurrentAuthenticatedUser();
+        boolean likedByMe = currentUser != null
+                && videoLikeRepository != null
+                && videoLikeRepository.existsByVideoIdAndUserId(id, currentUser.getId());
+        return toDetailFor(video, commentCount, likedByMe, currentUser);
+    }
+
+    /**
+     * Returns up to {@code size} videos related to {@code id}, ranked by shared tags (x2) and categories (x1),
+     * then views, excluding the video itself and filling any remaining slots with the most viewed videos.
+     */
+    @Transactional(readOnly = true)
+    public List<VideoSummaryDto> getRelatedVideos(Long id, int size) {
+        if (id == null) {
+            throw new InvalidRequestException("Video id must not be null");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new InvalidRequestException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        if (!videoRepository.existsById(id)) {
+            throw new NotFoundException("Video not found with id " + id);
+        }
+        return videoRepository.findRelatedVideos(id, PageRequest.of(0, size));
     }
 
     @Transactional
@@ -247,7 +368,7 @@ public class VideoService {
             video.setCategories(cleanCategories);
 
             Video saved = videoRepository.save(video);
-            return toDetail(saved, 0L);
+            return toDetailFor(saved, 0L, false, uploader);
 
         } catch (Exception e) {
             if (targetVideo != null) {
@@ -457,7 +578,93 @@ public class VideoService {
         video.getCategories().addAll(normalizeLabels(request.categories()));
 
         Video saved = videoRepository.save(video);
-        return toDetail(saved, commentRepository.countByVideoId(id));
+        User currentUser = findCurrentAuthenticatedUser();
+        boolean likedByMe = currentUser != null
+                && videoLikeRepository != null
+                && videoLikeRepository.existsByVideoIdAndUserId(id, currentUser.getId());
+        return toDetailFor(saved, commentRepository.countByVideoId(id), likedByMe, currentUser);
+    }
+
+    /**
+     * Detail plus the author's channel data: subscriber count and whether {@code viewer} follows the author.
+     * Two queries at most (count, exists); never subscribed on your own video, and false when there is no viewer.
+     */
+    private VideoDetailDto toDetailFor(Video video, long commentCount, boolean likedByMe, User viewer) {
+        User author = video.getUploader();
+        long subscriberCount = 0L;
+        boolean subscribedByMe = false;
+        if (subscriptionRepository != null && author != null && author.getId() != null) {
+            subscriberCount = subscriptionRepository.countByChannelId(author.getId());
+            subscribedByMe = viewer != null
+                    && viewer.getId() != null
+                    && !viewer.getId().equals(author.getId())
+                    && subscriptionRepository.existsBySubscriberIdAndChannelId(viewer.getId(), author.getId());
+        }
+        return toDetail(video, commentCount, likedByMe, subscriberCount, subscribedByMe);
+    }
+
+    /** Deletes the video and dependent rows. Files are deleted after transaction commit. Only the uploader may delete (404 before 403). */
+    @Transactional
+    public void deleteVideo(Long id, String username) {
+        if (id == null) {
+            throw new InvalidRequestException("Video id must not be null");
+        }
+        if (username == null || username.isBlank()) {
+            throw new BadCredentialsException("Authentication required");
+        }
+        Video video = videoRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Video not found with id " + id));
+        if (video.getUploader() == null || !username.equals(video.getUploader().getUsername())) {
+            throw new ForbiddenException("Only the owner can delete this video");
+        }
+
+        String videoUrl = video.getVideoUrl();
+        String thumbnailUrl = video.getThumbnailUrl();
+
+        videoRepository.delete(video);
+
+        scheduleFileDeletion(videoUrl, thumbnailUrl);
+    }
+
+    private void scheduleFileDeletion(String videoUrl, String thumbnailUrl) {
+        Runnable deleteAction = () -> {
+            deleteStoreFile(videoUrl);
+            deleteStoreFile(thumbnailUrl);
+        };
+
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteAction.run();
+                }
+            });
+        } else {
+            deleteAction.run();
+        }
+    }
+
+    void deleteStoreFile(String fileName) {
+        if (fileName == null || fileName.isBlank() || fileName.startsWith("http://") || fileName.startsWith("https://")) {
+            return;
+        }
+        String cleanName = fileName.startsWith("/media/") ? fileName.substring("/media/".length()) : fileName;
+        try {
+            Path storeRoot = Path.of(storeDir).toAbsolutePath().normalize();
+            Path filePath = storeRoot.resolve(cleanName).normalize();
+            if (!filePath.startsWith(storeRoot) || filePath.equals(storeRoot)) {
+                LOG.warn("Refusing to delete a path outside the video store: {}", fileName);
+                return;
+            }
+            if (Files.exists(filePath)) {
+                Files.delete(filePath);
+                LOG.info("Deleted video store file: {}", filePath);
+            } else {
+                LOG.warn("Video store file to delete not found: {}", filePath);
+            }
+        } catch (IOException e) {
+            LOG.warn("Failed to delete video store file: {} - {}", fileName, e.getMessage());
+        }
     }
 
     /** Trims each label and drops case-insensitive duplicates, keeping the first spelling and the order. */
@@ -471,6 +678,65 @@ public class VideoService {
     }
 
     @Transactional
+    public VideoLikeDto likeVideo(Long videoId) {
+        if (videoId == null) {
+            throw new InvalidRequestException("Video id must not be null");
+        }
+        Video video = videoRepository.findById(videoId)
+                .orElseThrow(() -> new NotFoundException("Video not found with id " + videoId));
+
+        User currentUser = requireCurrentAuthenticatedUser();
+        if (!videoLikeRepository.existsByVideoIdAndUserId(video.getId(), currentUser.getId())) {
+            // A concurrent duplicate fails here on the primary key; the controller answers with the current state
+            videoLikeRepository.saveAndFlush(new VideoLike(video, currentUser));
+            videoRepository.incrementLikeCount(video.getId());
+        }
+
+        return new VideoLikeDto(video.getId(), videoRepository.findLikeCountById(video.getId()), true);
+    }
+
+    @Transactional
+    public VideoLikeDto unlikeVideo(Long videoId) {
+        if (videoId == null) {
+            throw new InvalidRequestException("Video id must not be null");
+        }
+        Video video = videoRepository.findById(videoId)
+                .orElseThrow(() -> new NotFoundException("Video not found with id " + videoId));
+
+        User currentUser = requireCurrentAuthenticatedUser();
+        // Only the request that actually removed the row decrements, so concurrent unlikes count once
+        if (videoLikeRepository.deleteByVideoIdAndUserId(video.getId(), currentUser.getId()) > 0) {
+            videoRepository.decrementLikeCount(video.getId());
+        }
+
+        return new VideoLikeDto(video.getId(), videoRepository.findLikeCountById(video.getId()), false);
+    }
+
+    @Transactional(readOnly = true)
+    public VideoLikeDto getLikeStatus(Long videoId) {
+        if (videoId == null) {
+            throw new InvalidRequestException("Video id must not be null");
+        }
+        Video video = videoRepository.findById(videoId)
+                .orElseThrow(() -> new NotFoundException("Video not found with id " + videoId));
+
+        User currentUser = findCurrentAuthenticatedUser();
+        boolean liked = currentUser != null
+                && videoLikeRepository != null
+                && videoLikeRepository.existsByVideoIdAndUserId(videoId, currentUser.getId());
+        long likeCount = video.getLikeCount() != null ? Math.max(0L, video.getLikeCount()) : 0L;
+        return new VideoLikeDto(video.getId(), likeCount, liked);
+    }
+
+    User requireCurrentAuthenticatedUser() {
+        User user = findCurrentAuthenticatedUser();
+        if (user == null) {
+            throw new BadCredentialsException("Authentication required");
+        }
+        return user;
+    }
+
+    @Transactional
     public void registerView(Long id) {
         if (id == null) {
             throw new InvalidRequestException("Video id must not be null");
@@ -479,9 +745,19 @@ public class VideoService {
                 .orElseThrow(() -> new NotFoundException("Video not found with id " + id));
 
         User viewer = findCurrentAuthenticatedUser();
-        VideoView view = viewer != null ? new VideoView(video, viewer) : new VideoView(video);
+        Instant now = clock.instant();
+
+        if (viewer != null && dedupMinutes > 0) {
+            Instant cutoff = now.minus(Duration.ofMinutes(dedupMinutes));
+            if (videoViewRepository.existsByVideoIdAndViewerIdAndViewedAtGreaterThanEqual(id, viewer.getId(), cutoff)) {
+                return;
+            }
+        }
+
+        VideoView view = new VideoView(video, viewer, now);
         videoViewRepository.save(view);
-        video.setViewCount(video.getViewCount() + 1);
+        long currentCount = video.getViewCount() != null ? video.getViewCount() : 0L;
+        video.setViewCount(currentCount + 1);
         videoRepository.save(video);
     }
 
@@ -507,6 +783,15 @@ public class VideoService {
     }
 
     static VideoDetailDto toDetail(Video video, long commentCount) {
+        return toDetail(video, commentCount, false);
+    }
+
+    static VideoDetailDto toDetail(Video video, long commentCount, boolean likedByMe) {
+        return toDetail(video, commentCount, likedByMe, 0L, false);
+    }
+
+    static VideoDetailDto toDetail(Video video, long commentCount, boolean likedByMe, long authorSubscriberCount,
+                                   boolean subscribedByMe) {
         return new VideoDetailDto(
                 video.getId(),
                 video.getTitle(),
@@ -519,7 +804,10 @@ public class VideoService {
                 video.getLikeCount(),
                 commentCount,
                 video.getVideoUrl(),
-                video.getThumbnailUrl());
+                video.getThumbnailUrl(),
+                likedByMe,
+                authorSubscriberCount,
+                subscribedByMe);
     }
 }
 

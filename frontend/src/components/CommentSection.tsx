@@ -1,8 +1,14 @@
 import React, { useContext, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useComments } from '../hooks/useComments';
-import { formatDate } from '../utils/format';
+import { formatDate, formatNumber } from '../utils/format';
+import Skeleton from './Skeleton';
+import EmptyState from './EmptyState';
+import Icon from './Icon';
+import Avatar from './Avatar';
+import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 export interface CommentSectionProps {
   videoId: number | undefined;
@@ -10,19 +16,46 @@ export interface CommentSectionProps {
 }
 
 export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initialCommentCount }) => {
+  const { t } = useTranslation();
   const authContext = useContext(AuthContext);
   const isAuthenticated = authContext?.isAuthenticated ?? false;
-  const { comments, loading, error, totalElements, addedCount, hasMore, loadMore, addComment, addReply, toggleLike } =
-    useComments(videoId);
+  const currentUsername = authContext?.user?.username;
+  const {
+    comments,
+    loading,
+    error,
+    totalElements,
+    addedCount,
+    hasMore,
+    loadMore,
+    addComment,
+    addReply,
+    editComment,
+    deleteComment,
+    toggleLike,
+  } = useComments(videoId);
 
   const [newCommentText, setNewCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitErrorMessage, setSubmitError] = useState<Message | null>(null);
+  const submitError = renderMessage(submitErrorMessage);
 
   const [replyingToId, setReplyingToId] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
   const [replySubmitting, setReplySubmitting] = useState(false);
-  const [replyError, setReplyError] = useState<string | null>(null);
+  const [replyErrorMessage, setReplyError] = useState<Message | null>(null);
+  const replyError = renderMessage(replyErrorMessage);
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editErrorMessage, setEditError] = useState<Message | null>(null);
+  const editError = renderMessage(editErrorMessage);
+
+  const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteErrorMessage, setDeleteError] = useState<Message | null>(null);
+  const deleteError = renderMessage(deleteErrorMessage);
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,7 +67,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       await addComment(newCommentText.trim());
       setNewCommentText('');
     } catch (err: unknown) {
-      setSubmitError(err instanceof Error ? err.message : 'Failed to post comment');
+      setSubmitError(errorMsg(err, 'comments.errors.post'));
     } finally {
       setSubmitting(false);
     }
@@ -51,7 +84,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
       setReplyText('');
       setReplyingToId(null);
     } catch (err: unknown) {
-      setReplyError(err instanceof Error ? err.message : 'Failed to post reply');
+      setReplyError(errorMsg(err, 'comments.errors.reply'));
     } finally {
       setReplySubmitting(false);
     }
@@ -66,54 +99,111 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
     }
   };
 
+  const handleStartEdit = (id: number, currentText: string) => {
+    setEditingId(id);
+    setEditText(currentText);
+    setEditError(null);
+    setReplyingToId(null);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setEditText('');
+    setEditError(null);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent, commentId: number) => {
+    e.preventDefault();
+    if (!editText.trim()) return;
+
+    setEditSubmitting(true);
+    setEditError(null);
+    try {
+      await editComment(commentId, editText.trim());
+      setEditingId(null);
+      setEditText('');
+    } catch (err: unknown) {
+      setEditError(errorMsg(err, 'comments.errors.update', { byStatus: { 403: 'comments.errors.forbidden' } }));
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  const handlePromptDelete = (commentId: number) => {
+    setDeletingCommentId(commentId);
+    setDeleteError(null);
+  };
+
+  const handleCancelDelete = () => {
+    if (!deleteSubmitting) {
+      setDeletingCommentId(null);
+      setDeleteError(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (deletingCommentId === null) return;
+    setDeleteSubmitting(true);
+    setDeleteError(null);
+    try {
+      await deleteComment(deletingCommentId);
+      setDeletingCommentId(null);
+    } catch (err: unknown) {
+      setDeleteError(errorMsg(err, 'comments.errors.delete', { byStatus: { 403: 'comments.errors.forbidden' } }));
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
   // The video's commentCount includes replies, while totalElements only counts root comments:
   // prefer the former so the heading does not change once the first page loads
-  const displayCount = initialCommentCount !== undefined ? initialCommentCount + addedCount : totalElements;
+  const displayCount = Math.max(
+    0,
+    initialCommentCount !== undefined ? initialCommentCount + addedCount : totalElements
+  );
 
   return (
-    <section className="mt-4 pt-3 border-top" aria-label="Comments">
+    <section className="mt-4 pt-3 border-top" aria-label={t('comments.section')}>
       <div className="d-flex align-items-center justify-content-between mb-3">
-        <h2 className="h5 mb-0">Comments ({displayCount})</h2>
+        <h2 className="h5 mb-0">{t('comments.heading', { value: formatNumber(displayCount) })}</h2>
       </div>
 
       {isAuthenticated ? (
-        <form onSubmit={handleSubmitComment} className="mb-4" aria-label="Add comment form">
+        <form onSubmit={handleSubmitComment} className="mb-4" aria-label={t('comments.addForm')}>
           <div className="mb-2">
             <textarea
               className="form-control"
               rows={3}
-              placeholder="Add a comment..."
+              placeholder={t('comments.placeholder')}
               value={newCommentText}
               maxLength={2000}
               onChange={(e) => setNewCommentText(e.target.value)}
               disabled={submitting}
-              aria-label="Add a comment"
+              aria-label={t('comments.addLabel')}
             />
           </div>
           {submitError && <div className="alert alert-danger py-2 small">{submitError}</div>}
           <div className="d-flex justify-content-end">
-            <button type="submit" className="btn btn-primary btn-sm" disabled={submitting || !newCommentText.trim()}>
-              {submitting ? 'Posting...' : 'Comment'}
+            <button type="submit" className="btn btn-primary" disabled={submitting || !newCommentText.trim()}>
+              {submitting ? t('comments.posting') : t('comments.submit')}
             </button>
           </div>
         </form>
       ) : (
-        <div className="alert alert-secondary py-3 mb-4 text-center" role="region" aria-label="Log in prompt">
-          <span>Please </span>
+        <div
+          className="alert alert-secondary py-3 mb-4 text-center"
+          role="region"
+          aria-label={t('comments.loginPrompt')}
+        >
+          <span>{t('comments.please')}</span>
           <Link to="/login" className="alert-link fw-semibold">
-            log in to comment
+            {t('comments.loginToComment')}
           </Link>
           <span>.</span>
         </div>
       )}
 
-      {loading && comments.length === 0 && (
-        <div className="d-flex justify-content-center py-4" role="status" aria-label="Loading comments">
-          <div className="spinner-border spinner-border-sm text-primary" role="status">
-            <span className="visually-hidden">Loading comments...</span>
-          </div>
-        </div>
-      )}
+      {loading && comments.length === 0 && <Skeleton label={t('comments.loading')} variant="comments" count={3} />}
 
       {error && (
         <div className="alert alert-danger py-2" role="alert">
@@ -121,139 +211,328 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ videoId, initial
         </div>
       )}
 
-      {!loading && comments.length === 0 && (
-        <div className="card p-4 text-center bg-body-tertiary border-secondary-subtle">
-          <p className="text-body-secondary mb-0">No comments yet. Be the first to comment!</p>
-        </div>
-      )}
+      {!loading && comments.length === 0 && <EmptyState message={t('comments.empty')} illustration="comments" />}
 
       <div className="comments-list">
-        {comments.map((comment) => (
-          <article
-            key={comment.id}
-            className="card p-3 mb-3 border-secondary-subtle"
-            aria-label={`Comment by ${comment.author}`}
-          >
-            <header className="d-flex align-items-center justify-content-between mb-2">
-              <div>
-                <span className="fw-bold me-2">{comment.author}</span>
+        {comments.map((comment) => {
+          const isAuthor = isAuthenticated && currentUsername === comment.author;
+          return (
+            <article
+              key={comment.id}
+              className="card p-3 mb-3 border-secondary-subtle"
+              aria-label={t('comments.commentBy', { author: comment.author })}
+            >
+              <header className="d-flex align-items-center gap-2 mb-2">
+                <Avatar name={comment.author} size={32} alt="" />
+                <span className="fw-bold">{comment.author}</span>
                 <span className="text-body-secondary small">{formatDate(comment.createdAt)}</span>
-              </div>
-            </header>
+              </header>
 
-            <p className="mb-2" style={{ whiteSpace: 'pre-line' }}>
-              {comment.text}
-            </p>
-
-            <footer className="d-flex align-items-center gap-2 mb-2">
-              <button
-                type="button"
-                className={`btn btn-sm ${comment.likedByMe ? 'btn-primary' : 'btn-outline-secondary'}`}
-                onClick={() => handleLike(comment.id)}
-                disabled={!isAuthenticated}
-                aria-label={`Like comment by ${comment.author}`}
-              >
-                👍 {comment.likeCount}
-              </button>
-
-              {isAuthenticated && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={() => {
-                    setReplyingToId(replyingToId === comment.id ? null : comment.id);
-                    setReplyText('');
-                    setReplyError(null);
-                  }}
-                  aria-label={`Reply to comment by ${comment.author}`}
+              {editingId === comment.id ? (
+                <form
+                  onSubmit={(e) => handleEditSubmit(e, comment.id)}
+                  className="mb-2"
+                  aria-label={t('comments.editForm')}
                 >
-                  Reply
-                </button>
+                  <div className="mb-2">
+                    <textarea
+                      className="form-control form-control-sm"
+                      rows={2}
+                      value={editText}
+                      maxLength={2000}
+                      onChange={(e) => setEditText(e.target.value)}
+                      disabled={editSubmitting}
+                      aria-label={t('comments.editLabel')}
+                    />
+                  </div>
+                  {editError && <div className="alert alert-danger py-1 small">{editError}</div>}
+                  <div className="d-flex justify-content-end gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={handleCancelEdit}
+                      disabled={editSubmitting}
+                    >
+                      {t('comments.cancel')}
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-sm"
+                      disabled={editSubmitting || !editText.trim()}
+                    >
+                      {editSubmitting ? t('comments.saving') : t('comments.save')}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="mb-2" style={{ whiteSpace: 'pre-line' }}>
+                  {comment.text}
+                </p>
               )}
-            </footer>
 
-            {replyingToId === comment.id && (
-              <form
-                onSubmit={(e) => handleReplySubmit(e, comment.id)}
-                className="ms-3 mt-2 mb-3"
-                aria-label="Reply form"
-              >
-                <div className="mb-2">
-                  <textarea
-                    className="form-control form-control-sm"
-                    rows={2}
-                    placeholder="Write a reply..."
-                    value={replyText}
-                    maxLength={2000}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    disabled={replySubmitting}
-                    aria-label="Write a reply"
-                  />
-                </div>
-                {replyError && <div className="alert alert-danger py-1 small">{replyError}</div>}
-                <div className="d-flex justify-content-end gap-2">
+              {editingId !== comment.id && (
+                <footer className="pt-row-actions mb-1">
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => {
-                      setReplyingToId(null);
-                      setReplyText('');
-                    }}
-                    disabled={replySubmitting}
+                    className={`btn btn-sm ${comment.likedByMe ? 'btn-tint' : 'btn-ghost'}`}
+                    onClick={() => handleLike(comment.id)}
+                    disabled={!isAuthenticated}
+                    aria-label={t('comments.likeComment', { author: comment.author })}
                   >
-                    Cancel
+                    <Icon name="thumbs-up" filled={comment.likedByMe} />
+                    <span>{comment.likeCount}</span>
                   </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm"
-                    disabled={replySubmitting || !replyText.trim()}
-                  >
-                    {replySubmitting ? 'Replying...' : 'Reply'}
-                  </button>
-                </div>
-              </form>
-            )}
 
-            {comment.replies && comment.replies.length > 0 && (
-              <div className="ms-4 ps-3 border-start mt-2" aria-label="Replies">
-                {comment.replies.map((reply) => (
-                  <div
-                    key={reply.id}
-                    className="py-2 border-bottom border-light-subtle last-no-border"
-                    aria-label={`Reply by ${reply.author}`}
-                  >
-                    <div className="d-flex align-items-center mb-1">
-                      <span className="fw-semibold me-2 small">{reply.author}</span>
-                      <span className="text-body-secondary small">{formatDate(reply.createdAt)}</span>
-                    </div>
-                    <p className="mb-1 small" style={{ whiteSpace: 'pre-line' }}>
-                      {reply.text}
-                    </p>
-                    <div className="d-flex align-items-center">
+                  {isAuthenticated && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => {
+                        setReplyingToId(replyingToId === comment.id ? null : comment.id);
+                        setReplyText('');
+                        setReplyError(null);
+                        setEditingId(null);
+                      }}
+                      aria-label={t('comments.replyTo', { author: comment.author })}
+                    >
+                      <Icon name="reply" />
+                      {t('comments.reply')}
+                    </button>
+                  )}
+
+                  {isAuthor && (
+                    <>
                       <button
                         type="button"
-                        className={`btn btn-sm py-0 px-2 ${reply.likedByMe ? 'btn-primary' : 'btn-outline-secondary'}`}
-                        onClick={() => handleLike(reply.id)}
-                        disabled={!isAuthenticated}
-                        aria-label={`Like reply by ${reply.author}`}
+                        className="btn btn-sm btn-ghost"
+                        onClick={() => handleStartEdit(comment.id, comment.text)}
+                        aria-label={t('comments.editCommentBy', { author: comment.author })}
                       >
-                        👍 {reply.likeCount}
+                        <Icon name="pencil" />
+                        {t('comments.edit')}
                       </button>
-                    </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost-danger"
+                        onClick={() => handlePromptDelete(comment.id)}
+                        aria-label={t('comments.deleteCommentBy', { author: comment.author })}
+                      >
+                        <Icon name="trash" />
+                        {t('comments.delete')}
+                      </button>
+                    </>
+                  )}
+                </footer>
+              )}
+
+              {replyingToId === comment.id && (
+                <form
+                  onSubmit={(e) => handleReplySubmit(e, comment.id)}
+                  className="ms-3 mt-2 mb-3"
+                  aria-label={t('comments.replyForm')}
+                >
+                  <div className="mb-2">
+                    <textarea
+                      className="form-control form-control-sm"
+                      rows={2}
+                      placeholder={t('comments.replyPlaceholder')}
+                      value={replyText}
+                      maxLength={2000}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      disabled={replySubmitting}
+                      aria-label={t('comments.replyLabel')}
+                    />
                   </div>
-                ))}
-              </div>
-            )}
-          </article>
-        ))}
+                  {replyError && <div className="alert alert-danger py-1 small">{replyError}</div>}
+                  <div className="d-flex justify-content-end gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setReplyingToId(null);
+                        setReplyText('');
+                      }}
+                      disabled={replySubmitting}
+                    >
+                      {t('comments.cancel')}
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-sm"
+                      disabled={replySubmitting || !replyText.trim()}
+                    >
+                      {replySubmitting ? t('comments.replying') : t('comments.reply')}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {comment.replies && comment.replies.length > 0 && (
+                <div className="ms-4 ps-3 border-start mt-2" aria-label={t('comments.replies')}>
+                  {comment.replies.map((reply) => {
+                    const isReplyAuthor = isAuthenticated && currentUsername === reply.author;
+                    return (
+                      <div
+                        key={reply.id}
+                        className="py-2 border-bottom border-light-subtle last-no-border"
+                        aria-label={t('comments.replyBy', { author: reply.author })}
+                      >
+                        <div className="d-flex align-items-center gap-2 mb-1">
+                          <Avatar name={reply.author} size={24} alt="" />
+                          <span className="fw-semibold small">{reply.author}</span>
+                          <span className="text-body-secondary small">{formatDate(reply.createdAt)}</span>
+                        </div>
+
+                        {editingId === reply.id ? (
+                          <form
+                            onSubmit={(e) => handleEditSubmit(e, reply.id)}
+                            className="mb-2"
+                            aria-label={t('comments.editReplyForm')}
+                          >
+                            <div className="mb-2">
+                              <textarea
+                                className="form-control form-control-sm"
+                                rows={2}
+                                value={editText}
+                                maxLength={2000}
+                                onChange={(e) => setEditText(e.target.value)}
+                                disabled={editSubmitting}
+                                aria-label={t('comments.editReplyLabel')}
+                              />
+                            </div>
+                            {editError && <div className="alert alert-danger py-1 small">{editError}</div>}
+                            <div className="d-flex justify-content-end gap-2">
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={handleCancelEdit}
+                                disabled={editSubmitting}
+                              >
+                                {t('comments.cancel')}
+                              </button>
+                              <button
+                                type="submit"
+                                className="btn btn-primary btn-sm"
+                                disabled={editSubmitting || !editText.trim()}
+                              >
+                                {editSubmitting ? t('comments.saving') : t('comments.save')}
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <p className="mb-1 small" style={{ whiteSpace: 'pre-line' }}>
+                            {reply.text}
+                          </p>
+                        )}
+
+                        {editingId !== reply.id && (
+                          <div className="pt-row-actions">
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${reply.likedByMe ? 'btn-tint' : 'btn-ghost'}`}
+                              onClick={() => handleLike(reply.id)}
+                              disabled={!isAuthenticated}
+                              aria-label={t('comments.likeReply', { author: reply.author })}
+                            >
+                              <Icon name="thumbs-up" filled={reply.likedByMe} />
+                              <span>{reply.likeCount}</span>
+                            </button>
+                            {isReplyAuthor && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-ghost"
+                                  onClick={() => handleStartEdit(reply.id, reply.text)}
+                                  aria-label={t('comments.editReplyBy', { author: reply.author })}
+                                >
+                                  <Icon name="pencil" />
+                                  {t('comments.edit')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-ghost-danger"
+                                  onClick={() => handlePromptDelete(reply.id)}
+                                  aria-label={t('comments.deleteReplyBy', { author: reply.author })}
+                                >
+                                  <Icon name="trash" />
+                                  {t('comments.delete')}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
 
       {hasMore && (
         <div className="text-center mt-3">
-          <button type="button" className="btn btn-outline-primary btn-sm" onClick={loadMore} disabled={loading}>
-            {loading ? 'Loading...' : 'Load more comments'}
+          <button type="button" className="btn btn-soft" onClick={loadMore} disabled={loading}>
+            {loading ? t('comments.loadingMore') : t('comments.loadMore')}
           </button>
         </div>
+      )}
+
+      {deletingCommentId !== null && (
+        <>
+          <div
+            className="modal fade show d-block"
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-comment-modal-title"
+          >
+            <div className="modal-dialog modal-dialog-centered">
+              <div className="modal-content">
+                <div className="modal-header">
+                  <h2 className="modal-title h5" id="delete-comment-modal-title">
+                    {t('comments.deleteTitle')}
+                  </h2>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label={t('comments.close')}
+                    disabled={deleteSubmitting}
+                    onClick={handleCancelDelete}
+                  />
+                </div>
+                <div className="modal-body">
+                  {deleteError && (
+                    <div className="alert alert-danger" role="alert">
+                      {deleteError}
+                    </div>
+                  )}
+                  <p className="mb-0">{t('comments.deleteConfirm')}</p>
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-soft"
+                    disabled={deleteSubmitting}
+                    onClick={handleCancelDelete}
+                  >
+                    {t('comments.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={deleteSubmitting}
+                    onClick={handleConfirmDelete}
+                  >
+                    {deleteSubmitting ? t('comments.deleting') : t('comments.delete')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="modal-backdrop fade show" />
+        </>
       )}
     </section>
   );

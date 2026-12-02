@@ -9,6 +9,7 @@ import com.tecnocampus.LS2.protube_back.dto.UserProfileDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoSummaryDto;
 import com.tecnocampus.LS2.protube_back.exception.InvalidRequestException;
 import com.tecnocampus.LS2.protube_back.exception.NotFoundException;
+import com.tecnocampus.LS2.protube_back.repository.SubscriptionRepository;
 import com.tecnocampus.LS2.protube_back.repository.UserRepository;
 import com.tecnocampus.LS2.protube_back.TestImages;
 import com.tecnocampus.LS2.protube_back.repository.VideoRepository;
@@ -38,6 +39,7 @@ class UserServiceTest {
 
     private UserRepository userRepository;
     private VideoRepository videoRepository;
+    private SubscriptionRepository subscriptionRepository;
     private UserService userService;
     private Path tempStoreDir;
 
@@ -45,8 +47,10 @@ class UserServiceTest {
     void setUp(@TempDir Path tempDir) {
         userRepository = mock(UserRepository.class);
         videoRepository = mock(VideoRepository.class);
+        subscriptionRepository = mock(SubscriptionRepository.class);
         tempStoreDir = tempDir;
-        userService = new UserService(userRepository, videoRepository, tempStoreDir.toString() + "/");
+        userService = new UserService(userRepository, videoRepository, subscriptionRepository,
+                tempStoreDir.toString() + "/");
     }
 
     @Test
@@ -63,7 +67,7 @@ class UserServiceTest {
         when(videoRepository.findByUploaderId(eq(10L), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(v1, v2)));
 
-        UserProfileDto result = userService.getPublicProfile("alice");
+        UserProfileDto result = userService.getPublicProfile("alice", null);
 
         assertThat(result.id()).isEqualTo(10L);
         assertThat(result.username()).isEqualTo("alice");
@@ -75,13 +79,34 @@ class UserServiceTest {
     }
 
     @Test
+    void getPublicProfileIncludesSubscriberCountAndSubscribedByMe() {
+        User user = new User("alice", "alice@example.com", "hash");
+        user.setId(10L);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(videoRepository.findByUploaderId(eq(10L), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(subscriptionRepository.countByChannelId(10L)).thenReturn(4L);
+        when(subscriptionRepository.existsBySubscriberUsernameAndChannelId("bob", 10L)).thenReturn(true);
+
+        UserProfileDto anonymous = userService.getPublicProfile("alice", null);
+        assertThat(anonymous.subscriberCount()).isEqualTo(4L);
+        assertThat(anonymous.subscribedByMe()).isFalse();
+
+        assertThat(userService.getPublicProfile("alice", "bob").subscribedByMe()).isTrue();
+        assertThat(userService.getPublicProfile("alice", "carol").subscribedByMe()).isFalse();
+
+        // Own profile: never subscribed, and no query needed
+        assertThat(userService.getPublicProfile("alice", "alice").subscribedByMe()).isFalse();
+        verify(subscriptionRepository, never()).existsBySubscriberUsernameAndChannelId("alice", 10L);
+    }
+
+    @Test
     void getPublicProfileAsksOnlyForTheFirstPageOfVideos() {
         User user = new User("alice", "alice@example.com", "hash");
         user.setId(10L);
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(videoRepository.findByUploaderId(eq(10L), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
-        userService.getPublicProfile("alice");
+        userService.getPublicProfile("alice", null);
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(videoRepository).findByUploaderId(eq(10L), pageable.capture());
@@ -132,18 +157,18 @@ class UserServiceTest {
     void getPublicProfileThrowsWhenUsernameNotFound() {
         when(userRepository.findByUsername("nonexistent")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.getPublicProfile("nonexistent"))
+        assertThatThrownBy(() -> userService.getPublicProfile("nonexistent", null))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("User not found: nonexistent");
     }
 
     @Test
     void getPublicProfileThrowsWhenUsernameBlankOrNull() {
-        assertThatThrownBy(() -> userService.getPublicProfile("   "))
+        assertThatThrownBy(() -> userService.getPublicProfile("   ", null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("Username must not be empty");
 
-        assertThatThrownBy(() -> userService.getPublicProfile(null))
+        assertThatThrownBy(() -> userService.getPublicProfile(null, null))
                 .isInstanceOf(InvalidRequestException.class);
     }
 

@@ -123,7 +123,9 @@ describe('RegisterPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Register$/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Email already in use');
+    // The backend's English detail becomes a translated, field-specific text
+    expect(await screen.findByRole('alert')).toHaveTextContent('This email is already registered.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Email already in use');
     expect(screen.queryByText('Home Page Content')).not.toBeInTheDocument();
   });
 
@@ -138,7 +140,7 @@ describe('RegisterPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Register$/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Network error on register');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Registration failed. Please check your details.');
   });
 
   it('displays fallback error message when unknown error is thrown', async () => {
@@ -153,5 +155,14 @@ describe('RegisterPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Register$/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Registration failed. Please check your details.');
+  });
+
+  it('offers Google sign-up linking to the backend', () => {
+    renderRegisterPage();
+
+    expect(screen.getByRole('link', { name: /Continue with Google/i })).toHaveAttribute(
+      'href',
+      'http://api.test/oauth2/authorization/google'
+    );
   });
 });

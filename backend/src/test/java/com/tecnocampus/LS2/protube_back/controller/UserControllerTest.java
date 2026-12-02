@@ -7,6 +7,9 @@ import com.tecnocampus.LS2.protube_back.exception.InvalidRequestException;
 import com.tecnocampus.LS2.protube_back.exception.NotFoundException;
 import com.tecnocampus.LS2.protube_back.security.RestAuthenticationEntryPoint;
 import com.tecnocampus.LS2.protube_back.services.AnalyticsService;
+import com.tecnocampus.LS2.protube_back.services.HistoryService;
+import com.tecnocampus.LS2.protube_back.services.PlaylistService;
+import com.tecnocampus.LS2.protube_back.services.SubscriptionService;
 import com.tecnocampus.LS2.protube_back.services.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,12 +54,21 @@ class UserControllerTest {
     @MockBean
     AnalyticsService analyticsService;
 
+    @MockBean
+    SubscriptionService subscriptionService;
+
+    @MockBean
+    HistoryService historyService;
+
+    @MockBean
+    PlaylistService playlistService;
+
     @Test
     void getPublicProfileReturns200ForUnauthenticatedUser() throws Exception {
         var video = new VideoSummaryDto(1L, "My Video", "alice", 12.0, 10L, "thumb.webp");
-        var profile = new UserProfileDto(1L, "alice", "Alice Wonder", "/media/avatars/a.png", "Alice bio", List.of(video));
+        var profile = new UserProfileDto(1L, "alice", "Alice Wonder", "/media/avatars/a.png", "Alice bio", List.of(video), 3, false);
 
-        when(userService.getPublicProfile("alice")).thenReturn(profile);
+        when(userService.getPublicProfile("alice", null)).thenReturn(profile);
 
         mockMvc.perform(get("/api/users/alice"))
                 .andExpect(status().isOk())
@@ -64,12 +76,137 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.displayName").value("Alice Wonder"))
                 .andExpect(jsonPath("$.avatarUrl").value("/media/avatars/a.png"))
                 .andExpect(jsonPath("$.description").value("Alice bio"))
-                .andExpect(jsonPath("$.videos[0].title").value("My Video"));
+                .andExpect(jsonPath("$.videos[0].title").value("My Video"))
+                .andExpect(jsonPath("$.subscriberCount").value(3))
+                .andExpect(jsonPath("$.subscribedByMe").value(false));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void getPublicProfilePassesTheViewerWhenAuthenticated() throws Exception {
+        var profile = new UserProfileDto(1L, "alice", null, null, null, List.of(), 1, true);
+        when(userService.getPublicProfile("alice", "bob")).thenReturn(profile);
+
+        mockMvc.perform(get("/api/users/alice"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subscriberCount").value(1))
+                .andExpect(jsonPath("$.subscribedByMe").value(true));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void subscribeAndUnsubscribeReturnTheNewStatus() throws Exception {
+        when(subscriptionService.subscribe("bob", "alice")).thenReturn(new SubscriptionStatusDto("alice", 1, true));
+        when(subscriptionService.unsubscribe("bob", "alice")).thenReturn(new SubscriptionStatusDto("alice", 0, false));
+
+        mockMvc.perform(put("/api/users/alice/subscription"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("alice"))
+                .andExpect(jsonPath("$.subscriberCount").value(1))
+                .andExpect(jsonPath("$.subscribedByMe").value(true));
+
+        mockMvc.perform(delete("/api/users/alice/subscription"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subscriberCount").value(0))
+                .andExpect(jsonPath("$.subscribedByMe").value(false));
+    }
+
+    @Test
+    void subscriptionEndpointsReturn401WhenUnauthenticated() throws Exception {
+        mockMvc.perform(put("/api/users/alice/subscription")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/users/alice/subscription")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/users/me/subscriptions")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/users/me/feed")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/users/me/history")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/users/me/history")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/users/me/playlists")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/users/me/playlists")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Favorites\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void subscribeMapsServiceErrorsTo404And400() throws Exception {
+        when(subscriptionService.subscribe("bob", "ghost")).thenThrow(new NotFoundException("User not found: ghost"));
+        when(subscriptionService.subscribe("bob", "bob"))
+                .thenThrow(new InvalidRequestException("You cannot subscribe to your own channel"));
+
+        mockMvc.perform(put("/api/users/ghost/subscription")).andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/users/bob/subscription")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void getMySubscriptionsAndFeedReturn200() throws Exception {
+        when(subscriptionService.getSubscriptions("bob")).thenReturn(List.of(
+                new ChannelDto(1L, "alice", "Alice", null, 5, Instant.parse("2026-11-20T10:00:00Z"))));
+        var video = new VideoSummaryDto(7L, "New", "alice", 10.0, 0L, null);
+        when(subscriptionService.getFeed("bob", 1, 5))
+                .thenReturn(new PageDto<>(List.of(video), 1, 5, 6, 2, true));
+
+        mockMvc.perform(get("/api/users/me/subscriptions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].username").value("alice"))
+                .andExpect(jsonPath("$[0].subscriberCount").value(5));
+
+        mockMvc.perform(get("/api/users/me/feed").param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(7))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void getAndClearMyHistoryReturn200And204() throws Exception {
+        var item = new HistoryVideoDto(9L, "Watched", "alice", 15.0, 3L, "thumb.webp",
+                Instant.parse("2026-11-24T18:30:00Z"));
+        when(historyService.getHistory("bob", 0, 12))
+                .thenReturn(new PageDto<>(List.of(item), 0, 12, 1, 1, true));
+
+        mockMvc.perform(get("/api/users/me/history"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(9))
+                .andExpect(jsonPath("$.content[0].title").value("Watched"))
+                .andExpect(jsonPath("$.content[0].lastViewedAt").value("2026-11-24T18:30:00Z"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        mockMvc.perform(delete("/api/users/me/history"))
+                .andExpect(status().isNoContent());
+        verify(historyService).clearHistory("bob");
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void getAndCreateMyPlaylistsReturn200And201() throws Exception {
+        var watchLater = new PlaylistSummaryDto(1L, "Watch later", true, 2L, true,
+                Instant.parse("2026-11-24T10:00:00Z"));
+        var created = new PlaylistSummaryDto(2L, "Favorites", false, 0L, false,
+                Instant.parse("2026-11-25T10:00:00Z"));
+
+        when(playlistService.getMyPlaylists("bob", 10L)).thenReturn(List.of(watchLater));
+        when(playlistService.createPlaylist("bob", "Favorites")).thenReturn(created);
+
+        mockMvc.perform(get("/api/users/me/playlists").param("videoId", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].name").value("Watch later"))
+                .andExpect(jsonPath("$[0].watchLater").value(true))
+                .andExpect(jsonPath("$[0].containsVideo").value(true));
+
+        mockMvc.perform(post("/api/users/me/playlists")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new PlaylistRequestDto("Favorites"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(2))
+                .andExpect(jsonPath("$.name").value("Favorites"));
     }
 
     @Test
     void getPublicProfileReturns404WhenNotFound() throws Exception {
-        when(userService.getPublicProfile("unknown")).thenThrow(new NotFoundException("User not found: unknown"));
+        when(userService.getPublicProfile("unknown", null)).thenThrow(new NotFoundException("User not found: unknown"));
 
         mockMvc.perform(get("/api/users/unknown"))
                 .andExpect(status().isNotFound());
@@ -209,7 +346,8 @@ class UserControllerTest {
 
     @Test
     void directControllerCallsThrowBadCredentialsWhenPrincipalNull() {
-        UserController controller = new UserController(userService, analyticsService);
+        UserController controller = new UserController(userService, analyticsService, subscriptionService,
+                historyService, playlistService);
         assertThatThrownBy(() -> controller.getMe(null))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Authentication required");
@@ -225,6 +363,16 @@ class UserControllerTest {
         assertThatThrownBy(() -> controller.uploadAvatar(null, null))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Authentication required");
+
+        assertThatThrownBy(() -> controller.subscribe("alice", null)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.unsubscribe("alice", null)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMySubscriptions(null)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMyFeed(0, 12, null)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMyHistory(0, 12, null)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.clearMyHistory(null)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMyPlaylists(null, null)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.createMyPlaylist(new PlaylistRequestDto("A"), null))
+                .isInstanceOf(BadCredentialsException.class);
     }
 
     @Test

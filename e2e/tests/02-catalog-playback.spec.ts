@@ -19,10 +19,15 @@ test.describe('Video Catalog & Playback (US-04, US-05)', () => {
     // Verify detail page has loaded
     await expect(page).toHaveURL(/\/videos\/\d+/);
 
-    // Verify video player element
-    const videoElement = page.locator('video');
+    // Verify video player element. Scoped to the player: the related-video cards also render (hidden) preview
+    // <video> elements, so a bare page.locator('video') matches several elements once they load.
+    const player = page.getByRole('region', { name: 'Video player' });
+    const videoElement = player.locator('video');
     await expect(videoElement).toBeVisible();
-    await expect(videoElement).toHaveAttribute('controls', '');
+    // Themed player: custom controls instead of the native ones
+    await expect(videoElement).not.toHaveAttribute('controls', /.*/);
+    await expect(player.getByRole('button', { name: /^(Play|Pause)$/ })).toBeVisible();
+    await expect(player.getByRole('slider', { name: 'Seek' })).toBeVisible();
 
     // Verify detail headers
     const mainHeading = page.getByRole('heading', { level: 1 });
@@ -36,6 +41,6 @@ test.describe('Video Catalog & Playback (US-04, US-05)', () => {
 
     // Verify not found alert is shown
     await expect(page.getByRole('heading', { name: 'Video Not Found' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to catalog' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to home' })).toBeVisible();
   });
 });

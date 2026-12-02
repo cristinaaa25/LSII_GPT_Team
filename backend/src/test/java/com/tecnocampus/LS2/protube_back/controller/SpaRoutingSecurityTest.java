@@ -27,7 +27,7 @@ class SpaRoutingSecurityTest {
     MockMvc mockMvc;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/login", "/register", "/upload", "/videos/42"})
+    @ValueSource(strings = {"/", "/login", "/register", "/upload", "/subscriptions", "/history", "/videos/42", "/auth/callback", "/users/alice", "/users/alice.smith@example.com"})
     void clientSideRoutesServeIndexWithoutAuthentication(String path) throws Exception {
         mockMvc.perform(get(path))
                 .andExpect(status().isOk())
@@ -38,6 +38,14 @@ class SpaRoutingSecurityTest {
     @ValueSource(strings = {"/assets/index-abc123.js", "/assets/index-abc123.css", "/favicon.ico"})
     void staticFilesAreNotBlockedBySecurity(String path) throws Exception {
         // Not present in the test classpath: 404 proves the request got past Spring Security (401 otherwise)
+        mockMvc.perform(get(path))
+                .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/v3/api-docs", "/swagger-ui.html", "/swagger-ui/index.html"})
+    void swaggerAndApiDocsAreNotInterceptedBySpaRouting(String path) throws Exception {
+        // Not handled by IndexController: 404 proves it got past Spring Security without serving index.html
         mockMvc.perform(get(path))
                 .andExpect(status().isNotFound());
     }

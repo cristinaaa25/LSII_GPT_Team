@@ -1,15 +1,19 @@
 package com.tecnocampus.LS2.protube_back.controller;
 
+import com.tecnocampus.LS2.protube_back.dto.CategoryCountDto;
 import com.tecnocampus.LS2.protube_back.dto.PageDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoDetailDto;
+import com.tecnocampus.LS2.protube_back.dto.VideoLikeDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoSummaryDto;
 import com.tecnocampus.LS2.protube_back.dto.VideoUpdateRequestDto;
 import com.tecnocampus.LS2.protube_back.services.VideoService;
 import jakarta.validation.Valid;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,8 +40,15 @@ public class VideosController {
     @GetMapping("")
     public ResponseEntity<PageDto<VideoSummaryDto>> getVideos(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size) {
-        return ResponseEntity.ok(videoService.getVideos(page, size));
+            @RequestParam(defaultValue = "12") int size,
+            @RequestParam(required = false) String category,
+            @RequestParam(defaultValue = "newest") String sort) {
+        return ResponseEntity.ok(videoService.getVideos(page, size, category, sort));
+    }
+
+    @GetMapping("/categories")
+    public ResponseEntity<List<CategoryCountDto>> getCategories() {
+        return ResponseEntity.ok(videoService.getCategories());
     }
 
     @GetMapping("/search")
@@ -51,6 +62,13 @@ public class VideosController {
     @GetMapping("/{id}")
     public ResponseEntity<VideoDetailDto> getVideo(@PathVariable Long id) {
         return ResponseEntity.ok(videoService.getVideo(id));
+    }
+
+    @GetMapping("/{id}/related")
+    public ResponseEntity<List<VideoSummaryDto>> getRelatedVideos(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "8") int size) {
+        return ResponseEntity.ok(videoService.getRelatedVideos(id, size));
     }
 
     @PostMapping("/{id}/views")
@@ -86,5 +104,28 @@ public class VideosController {
             throw new BadCredentialsException("Authentication required");
         }
         return ResponseEntity.ok(videoService.updateVideo(id, request, principal.getName()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteVideo(@PathVariable Long id, Principal principal) {
+        if (principal == null) {
+            throw new BadCredentialsException("Authentication required");
+        }
+        videoService.deleteVideo(id, principal.getName());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/like")
+    public ResponseEntity<VideoLikeDto> likeVideo(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(videoService.likeVideo(id));
+        } catch (DataIntegrityViolationException ex) {
+            return ResponseEntity.ok(videoService.getLikeStatus(id));
+        }
+    }
+
+    @DeleteMapping("/{id}/like")
+    public ResponseEntity<VideoLikeDto> unlikeVideo(@PathVariable Long id) {
+        return ResponseEntity.ok(videoService.unlikeVideo(id));
     }
 }

@@ -23,18 +23,28 @@ public class VideoView {
     @Column(name = "viewed_at", nullable = false, updatable = false)
     private Instant viewedAt = Instant.now();
 
+    /**
+     * True once the viewer cleared their watch history. The view keeps its viewer so analytics and the per-user
+     * view dedupe still see it; only the history listing skips it.
+     */
+    @Column(name = "hidden_from_history", nullable = false)
+    private boolean hiddenFromHistory = false;
+
     public VideoView() {
     }
 
     public VideoView(Video video) {
-        this.video = video;
-        this.viewedAt = Instant.now();
+        this(video, null, Instant.now());
     }
 
     public VideoView(Video video, User viewer) {
+        this(video, viewer, Instant.now());
+    }
+
+    public VideoView(Video video, User viewer, Instant viewedAt) {
         this.video = video;
         this.viewer = viewer;
-        this.viewedAt = Instant.now();
+        this.viewedAt = viewedAt != null ? viewedAt : Instant.now();
     }
 
     public Long getId() {
@@ -67,6 +77,14 @@ public class VideoView {
 
     public void setViewedAt(Instant viewedAt) {
         this.viewedAt = viewedAt;
+    }
+
+    public boolean isHiddenFromHistory() {
+        return hiddenFromHistory;
+    }
+
+    public void setHiddenFromHistory(boolean hiddenFromHistory) {
+        this.hiddenFromHistory = hiddenFromHistory;
     }
 
     @Override

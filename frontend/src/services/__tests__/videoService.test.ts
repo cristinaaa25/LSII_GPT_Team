@@ -97,4 +97,127 @@ describe('videoService', () => {
       expect(mockedAxios.put.mock.calls[0][2]).toEqual({ headers: {} });
     });
   });
+
+  describe('likeVideo', () => {
+    it('sends a PUT with bearer token to /videos/{id}/like', async () => {
+      authService.setToken('fake-jwt-token');
+      const mockResponse = { data: { videoId: 42, likeCount: 11, likedByMe: true } };
+      mockedAxios.put.mockResolvedValueOnce(mockResponse);
+
+      const result = await videoService.likeVideo(42);
+
+      expect(result).toEqual(mockResponse.data);
+      expect(mockedAxios.put).toHaveBeenCalledWith(
+        'other/videos/42/like',
+        {},
+        {
+          headers: { Authorization: 'Bearer fake-jwt-token' },
+        }
+      );
+    });
+
+    it('sends empty headers without token', async () => {
+      const mockResponse = { data: { videoId: 42, likeCount: 11, likedByMe: true } };
+      mockedAxios.put.mockResolvedValueOnce(mockResponse);
+
+      const result = await videoService.likeVideo(42);
+
+      expect(result).toEqual(mockResponse.data);
+      expect(mockedAxios.put).toHaveBeenCalledWith(
+        'other/videos/42/like',
+        {},
+        {
+          headers: {},
+        }
+      );
+    });
+  });
+
+  describe('unlikeVideo', () => {
+    it('sends a DELETE with bearer token to /videos/{id}/like', async () => {
+      authService.setToken('fake-jwt-token');
+      const mockResponse = { data: { videoId: 42, likeCount: 10, likedByMe: false } };
+      mockedAxios.delete.mockResolvedValueOnce(mockResponse);
+
+      const result = await videoService.unlikeVideo(42);
+
+      expect(result).toEqual(mockResponse.data);
+      expect(mockedAxios.delete).toHaveBeenCalledWith('other/videos/42/like', {
+        headers: { Authorization: 'Bearer fake-jwt-token' },
+      });
+    });
+
+    it('sends empty headers without token', async () => {
+      const mockResponse = { data: { videoId: 42, likeCount: 10, likedByMe: false } };
+      mockedAxios.delete.mockResolvedValueOnce(mockResponse);
+
+      const result = await videoService.unlikeVideo(42);
+
+      expect(result).toEqual(mockResponse.data);
+      expect(mockedAxios.delete).toHaveBeenCalledWith('other/videos/42/like', {
+        headers: {},
+      });
+    });
+  });
+
+  describe('deleteVideo', () => {
+    it('sends a DELETE request with bearer token to /videos/{id}', async () => {
+      authService.setToken('fake-jwt-token');
+      mockedAxios.delete.mockResolvedValueOnce({ data: null });
+
+      await videoService.deleteVideo(42);
+
+      expect(mockedAxios.delete).toHaveBeenCalledWith('other/videos/42', {
+        headers: { Authorization: 'Bearer fake-jwt-token' },
+      });
+    });
+
+    it('sends a DELETE request without token when not authenticated', async () => {
+      mockedAxios.delete.mockResolvedValueOnce({ data: null });
+
+      await videoService.deleteVideo(42);
+
+      expect(mockedAxios.delete).toHaveBeenCalledWith('other/videos/42', {
+        headers: {},
+      });
+    });
+  });
+
+  describe('getCategories', () => {
+    it('fetches categories with video counts', async () => {
+      const mockCategories = [
+        { name: 'Gaming', count: 12 },
+        { name: 'Music', count: 8 },
+      ];
+      mockedAxios.get.mockResolvedValueOnce({ data: mockCategories });
+
+      const result = await videoService.getCategories();
+
+      expect(result).toEqual(mockCategories);
+      expect(mockedAxios.get).toHaveBeenCalledWith('other/videos/categories');
+    });
+  });
+
+  describe('getRelatedVideos', () => {
+    it('fetches related videos with the requested size', async () => {
+      const mockRelated = [
+        { id: 10, title: 'Related 1', author: 'alice', duration: 90, views: 500, thumbnail: '10.webp' },
+      ];
+      mockedAxios.get.mockResolvedValueOnce({ data: mockRelated });
+
+      const result = await videoService.getRelatedVideos(42, 8);
+
+      expect(result).toEqual(mockRelated);
+      expect(mockedAxios.get).toHaveBeenCalledWith('other/videos/42/related', { params: { size: 8 } });
+    });
+
+    it('returns empty array when response data is not an array', async () => {
+      mockedAxios.get.mockResolvedValueOnce({ data: null });
+
+      const result = await videoService.getRelatedVideos(42);
+
+      expect(result).toEqual([]);
+      expect(mockedAxios.get).toHaveBeenCalledWith('other/videos/42/related', { params: { size: 8 } });
+    });
+  });
 });

@@ -1,8 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import type React from 'react';
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ProfilePage from '../ProfilePage';
 import { AuthContext, AuthContextType } from '../../context/AuthContext';
 import { userService } from '../../services/userService';
+import { ToastProvider } from '../../context/ToastProvider';
+
+// The page needs the app-level provider; wrap every render in it.
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: ToastProvider });
 
 jest.mock('../../services/userService', () => ({
   userService: {
@@ -34,6 +39,7 @@ describe('ProfilePage', () => {
     isLoading: false,
     login: jest.fn(),
     register: jest.fn(),
+    loginWithToken: jest.fn(),
     logout: jest.fn(),
     updateUser: mockUpdateUser,
     ...overrides,
@@ -150,7 +156,7 @@ describe('ProfilePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    expect(await screen.findByText('Server error updating')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to update profile')).toBeInTheDocument();
   });
 
   it('validates avatar file format and size', () => {
@@ -208,13 +214,14 @@ describe('ProfilePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Upload Avatar' }));
 
-    expect(await screen.findByText('Failed to upload')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to upload avatar')).toBeInTheDocument();
   });
 
   it('returns null when user is not present in context', () => {
     const contextWithoutUser = createAuthContext({ user: null });
-    const { container } = renderProfilePage(contextWithoutUser);
-    expect(container.firstChild).toBeNull();
+    renderProfilePage(contextWithoutUser);
+    expect(screen.queryByRole('heading', { name: 'Your Profile' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('resets selected file when file selection is cleared', () => {
