@@ -679,16 +679,97 @@ textarea.form-control {
   white-space: nowrap;
 }
 
-/* Language selector: a compact pill like the other header controls (Bootstrap's .form-select is full width) */
-.pt-language-select {
-  width: auto;
+/* Language selector: compact pill (globe + code + chevron) opening a small menu, styled like the user button */
+.pt-language {
+  position: relative;
   flex: 0 0 auto;
-  height: var(--pt-control-h);
-  padding-block: 0;
-  padding-inline-start: var(--pt-control-px);
-  border-radius: var(--pt-radius-pill);
-  font-size: var(--pt-control-font);
+}
+
+.btn.pt-language-btn {
+  --bs-btn-padding-x: 0.75rem;
+  --bs-btn-color: var(--pt-text);
+  --bs-btn-bg: var(--pt-surface);
+  --bs-btn-border-color: var(--pt-border);
+  --bs-btn-hover-color: var(--pt-text);
+  --bs-btn-hover-bg: var(--pt-surface-2);
+  --bs-btn-hover-border-color: var(--pt-muted);
+  --bs-btn-active-color: var(--pt-text);
+  --bs-btn-active-bg: var(--pt-surface-2);
+  --bs-btn-active-border-color: var(--pt-muted);
+  gap: 0.375rem;
+}
+
+.pt-language-btn[aria-expanded='true'] {
+  background: var(--pt-surface-2);
+  border-color: var(--pt-muted);
+}
+
+.pt-language-code {
+  letter-spacing: 0.04em;
+}
+
+.pt-language-chevron {
+  color: var(--pt-muted);
+  transition: transform var(--pt-duration) var(--pt-ease);
+}
+
+.pt-language-btn[aria-expanded='true'] .pt-language-chevron {
+  transform: rotate(180deg);
+}
+
+.pt-language-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: auto;
+  z-index: 1050;
+  min-width: 11.5rem;
+  margin-top: 0.5rem;
+  padding: 0.375rem;
+  list-style: none;
+  border-radius: var(--pt-radius);
+}
+
+.pt-language-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: calc(var(--pt-radius) - 0.25rem);
+}
+
+.pt-language-item:focus-visible {
+  outline: 2px solid var(--pt-primary);
+  outline-offset: -2px;
+}
+
+.pt-language-item.is-selected {
   font-weight: 600;
+}
+
+.pt-language-name {
+  flex: 1 1 auto;
+}
+
+.pt-language-item-code {
+  color: var(--pt-muted);
+  font-size: var(--pt-control-font-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.pt-language-check {
+  display: inline-flex;
+  width: 1rem;
+  color: var(--pt-primary);
+}
+
+/* In the open mobile menu the trigger sits at the start of its row: open the menu from that side */
+@media (max-width: 991.98px) {
+  .pt-language-menu {
+    right: auto;
+    left: 0;
+  }
 }
 
 /* Square icon buttons (theme toggle, hamburger): round, same height as the rest */
