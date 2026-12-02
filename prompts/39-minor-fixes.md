@@ -34,3 +34,18 @@ using them.
 - Item 1: `INSERT ... ON CONFLICT DO NOTHING` (native query) instead of catching the unique violation, because a
   failed INSERT aborts the whole PostgreSQL transaction and the re-read would fail. Concurrency tests run without
   a test transaction and fail on the previous code.
+- Item 2: H2 has no index on `LOWER(name)`, so V10 adds a `name_key` column (lower-case name, set by the entity)
+  with a UNIQUE constraint. Existing case-only duplicates keep their names and get a distinct key.
+- Item 3: CLDR has no compact pattern for 10^9..10^10 in es/ca; that range uses CLDR's own 10^10 suffixes.
+- Item 4: `src/i18n/messages.ts` (`msg`, `errorMsg`, `renderMessage`): state keeps untranslated messages; plain
+  objects (not functions) so `useState` setters stay stable and are never taken as updaters.
+- Item 5: frontend-only fix (re-read the shifted page(s) before the next one); keyset pagination would need a
+  backend change.
+- Item 6: frontend-only (sessionStorage + strict same-origin path validation); the backend redirect is unchanged,
+  so no user-controlled value reaches it.
+- Item 9: Bootstrap styles `.dropdown-item:focus` / `:active` and a mouse press focuses the item. Fixed in
+  theme.css with `:focus-visible` and `:not(:hover)` guards.
+- Task E: only known categories are translated (YouTube categories from tooling/videoGrabber and the upload
+  list, `categories.<slug>`); user categories and all tags stay as stored. See `src/i18n/labels.ts`.
+- Items 9, 7 (frontend part) and E were done by Claude Code subagents in separate git worktrees and
+  cherry-picked onto the branch.
