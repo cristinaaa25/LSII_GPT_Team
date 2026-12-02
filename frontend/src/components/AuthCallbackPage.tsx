@@ -2,11 +2,13 @@ import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { consumePostLoginRedirect } from '../utils/redirect';
 
 /**
  * Landing page after Google login. The backend sends our JWT in the URL fragment (/auth/callback#token=...),
  * which browsers never send to servers. The token is validated with /me, stored through AuthProvider, and the
- * page is replaced in the history so the token does not stay in the address bar or the back button.
+ * page is replaced in the history so the token does not stay in the address bar or the back button. Then it goes
+ * back to the page remembered by GoogleLoginButton (validated same-origin path), or home.
  */
 export const AuthCallbackPage: React.FC = () => {
   const { t } = useTranslation();
@@ -22,15 +24,20 @@ export const AuthCallbackPage: React.FC = () => {
     }
     handled.current = true;
 
+    const target = consumePostLoginRedirect();
+    // On failure the target goes back to the login page, so a retry still returns there
+    const failed = () =>
+      navigate('/login?error=google', { replace: true, state: target ? { from: { pathname: target } } : undefined });
+
     const token = new URLSearchParams(hash.replace(/^#/, '')).get('token');
     if (!token) {
-      navigate('/login?error=google', { replace: true });
+      failed();
       return;
     }
 
     loginWithToken(token)
-      .then(() => navigate('/', { replace: true }))
-      .catch(() => navigate('/login?error=google', { replace: true }));
+      .then(() => navigate(target ?? '/', { replace: true }))
+      .catch(failed);
   }, [hash, loginWithToken, navigate]);
 
   return (

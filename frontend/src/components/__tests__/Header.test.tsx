@@ -39,6 +39,34 @@ describe('Header', () => {
     expect(screen.queryByLabelText('User menu')).not.toBeInTheDocument();
   });
 
+  it('log in and register links remember the current page so logging in returns there', () => {
+    const FromProbe = () => {
+      const { pathname, state } = useLocation();
+      const from = (state as { from?: { pathname?: string; search?: string } } | null)?.from;
+      return <div>{`${pathname} from ${from?.pathname}${from?.search ?? ''}`}</div>;
+    };
+
+    render(
+      <AuthContext.Provider value={createMockAuthContext()}>
+        <MemoryRouter initialEntries={['/videos/7?t=30']}>
+          <Header />
+          <Routes>
+            <Route path="/videos/:id" element={null} />
+            <Route path="/login" element={<FromProbe />} />
+            <Route path="/register" element={<FromProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Log In' }));
+    expect(screen.getByText('/login from /videos/7?t=30')).toBeInTheDocument();
+
+    // From the login page, "Register" keeps the original page instead of pointing at /login
+    fireEvent.click(screen.getByRole('link', { name: 'Register' }));
+    expect(screen.getByText('/register from /videos/7?t=30')).toBeInTheDocument();
+  });
+
   it('renders user menu with username and avatar when authenticated', () => {
     const authContext = createMockAuthContext({
       isAuthenticated: true,

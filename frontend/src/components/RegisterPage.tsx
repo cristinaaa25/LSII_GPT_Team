@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import GoogleLoginButton from './GoogleLoginButton';
+import { redirectFromState } from '../utils/redirect';
 import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -11,6 +12,7 @@ export const RegisterPage: React.FC = () => {
   const { t } = useTranslation();
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -54,7 +56,7 @@ export const RegisterPage: React.FC = () => {
         avatarUrl: avatarUrl.trim() || undefined,
         description: description.trim() || undefined,
       });
-      navigate('/', { replace: true });
+      navigate(redirectFromState(location.state) ?? '/', { replace: true });
     } catch (err: unknown) {
       // Known 400/409 messages (username/email taken, invalid email...) become field-specific translated texts
       setError(errorMsg(err, 'register.failed'));
@@ -170,7 +172,9 @@ export const RegisterPage: React.FC = () => {
 
               <div className="text-center mt-3">
                 <span className="text-muted">{t('register.haveAccount')} </span>
-                <Link to="/login">{t('register.loginLink')}</Link>
+                <Link to="/login" state={location.state}>
+                  {t('register.loginLink')}
+                </Link>
               </div>
             </div>
           </div>

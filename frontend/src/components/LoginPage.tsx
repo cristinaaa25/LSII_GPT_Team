@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useAuth } from '../hooks/useAuth';
 import { getErrorStatus, getRetryAfterSeconds } from '../i18n/errors';
 import GoogleLoginButton from './GoogleLoginButton';
+import { redirectFromState } from '../utils/redirect';
 import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
 // Error codes the backend sends after a failed Google login (/login?error=<code>)
@@ -75,7 +76,7 @@ export const LoginPage: React.FC = () => {
     setIsLoading(true);
     try {
       await login({ email: email.trim(), password });
-      const from = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/';
+      const from = redirectFromState(location.state) ?? '/';
       navigate(from, { replace: true });
     } catch (err: unknown) {
       const retrySeconds = getRetryAfterSeconds(err);
@@ -152,7 +153,9 @@ export const LoginPage: React.FC = () => {
 
               <div className="text-center mt-3">
                 <span className="text-muted">{t('login.noAccount')} </span>
-                <Link to="/register">{t('login.registerLink')}</Link>
+                <Link to="/register" state={location.state}>
+                  {t('login.registerLink')}
+                </Link>
               </div>
             </div>
           </div>
