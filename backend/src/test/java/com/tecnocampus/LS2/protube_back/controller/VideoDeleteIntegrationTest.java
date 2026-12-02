@@ -182,7 +182,8 @@ class VideoDeleteIntegrationTest {
         Files.writeString(thumbFile, "thumb data");
 
         VideoService customService = new VideoService(
-                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, customStore.toString()
+                videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
+                customStore.toString()
         );
 
         Video txVideo = new Video("Tx Title", "trans_test.mp4", owner);

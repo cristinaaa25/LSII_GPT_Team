@@ -129,17 +129,6 @@ public class VideoService {
             VideoViewRepository videoViewRepository,
             VideoLikeRepository videoLikeRepository,
             UserRepository userRepository,
-            String storeDir) {
-        this(videoRepository, commentRepository, videoViewRepository, videoLikeRepository, userRepository, null,
-                storeDir, 30L, Clock.systemUTC());
-    }
-
-    public VideoService(
-            VideoRepository videoRepository,
-            CommentRepository commentRepository,
-            VideoViewRepository videoViewRepository,
-            VideoLikeRepository videoLikeRepository,
-            UserRepository userRepository,
             String storeDir,
             long dedupMinutes,
             Clock clock) {
@@ -153,7 +142,7 @@ public class VideoService {
             VideoViewRepository videoViewRepository,
             UserRepository userRepository,
             String storeDir) {
-        this(videoRepository, commentRepository, videoViewRepository, null, userRepository, storeDir);
+        this(videoRepository, commentRepository, videoViewRepository, null, userRepository, null, storeDir);
     }
 
     static Sort resolveSort(String sort) {
