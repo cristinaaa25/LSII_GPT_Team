@@ -56,8 +56,8 @@ public class AuthController {
      */
     @PostMapping("/register")
     public ResponseEntity<AuthResponseDto> register(@Valid @RequestBody RegisterRequestDto request) {
-        AuthResponseDto authenticationResponseResult = authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(authenticationResponseResult);
+        AuthResponseDto response = authService.register(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
@@ -74,10 +74,10 @@ public class AuthController {
             HttpServletRequest httpRequest) {
 
         // Extract remote client IP address safely for rate-limiting verification
-        String remoteClientIpAddressString = httpRequest != null ? httpRequest.getRemoteAddr() : null;
+        String clientIp = httpRequest != null ? httpRequest.getRemoteAddr() : null;
 
-        AuthResponseDto authenticationResponseResult = authService.login(request, remoteClientIpAddressString);
-        return ResponseEntity.ok(authenticationResponseResult);
+        AuthResponseDto response = authService.login(request, clientIp);
+        return ResponseEntity.ok(response);
     }
 
     /**
@@ -106,7 +106,6 @@ public class AuthController {
             throw new BadCredentialsException("Authentication required");
         }
 
-        UserDto currentUserProfileDto = authService.getCurrentUser(principal.getName());
-        return ResponseEntity.ok(currentUserProfileDto);
+        return ResponseEntity.ok(authService.getCurrentUser(principal.getName()));
     }
 }

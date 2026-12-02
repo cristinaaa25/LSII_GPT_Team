@@ -7,8 +7,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.persistence.UniqueConstraint;
+import org.springframework.data.domain.Persistable;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -17,7 +21,7 @@ import java.util.Objects;
         @UniqueConstraint(name = "uq_video_likes_user_video", columnNames = {"user_id", "video_id"})
 })
 @IdClass(VideoLikeId.class)
-public class VideoLike {
+public class VideoLike implements Persistable<VideoLikeId> {
 
     @Id
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -31,6 +35,15 @@ public class VideoLike {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    /**
+     * The id is assigned (user + video), so without this Spring Data's save() would call merge(): merge SELECTs the
+     * row first and, if a concurrent request has just committed the same like, silently "updates" it instead of
+     * failing on the primary key, letting likeVideo increment the counter twice. A new VideoLike is always
+     * persisted (INSERT), so a concurrent duplicate fails with DataIntegrityViolationException as intended.
+     */
+    @Transient
+    private boolean isNew = true;
 
     public VideoLike() {
     }
@@ -55,6 +68,22 @@ public class VideoLike {
 
     public void setVideo(Video video) {
         this.video = video;
+    }
+
+    @Override
+    public VideoLikeId getId() {
+        return new VideoLikeId(user != null ? user.getId() : null, video != null ? video.getId() : null);
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        this.isNew = false;
     }
 
     public Instant getCreatedAt() {

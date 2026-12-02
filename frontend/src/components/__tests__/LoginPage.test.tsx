@@ -237,6 +237,10 @@ describe('LoginPage Component Integration Test Suite', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Too many failed login attempts. Please try again in 1m 02s.'
       );
+      // Submitting is blocked while the countdown runs, also with Enter on the form
+      expect(screen.getByRole('button', { name: /^Log In$/i })).toBeDisabled();
+      fireEvent.submit(screen.getByRole('button', { name: /^Log In$/i }).closest('form') as HTMLFormElement);
+      expect(mockedAxiosPostFunction).toHaveBeenCalledTimes(1);
 
       // Advance timers by 3 seconds (countdown to 59s)
       act(() => {
@@ -251,6 +255,7 @@ describe('LoginPage Component Integration Test Suite', () => {
       });
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Log In$/i })).toBeEnabled();
     } finally {
       jest.useRealTimers();
     }

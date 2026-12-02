@@ -148,8 +148,10 @@ class VideoDeleteIntegrationTest {
         // 2. Comment likes
         CommentLike commentLike = commentLikeRepository.save(new CommentLike(rootComment, owner));
 
-        // 3. Video likes
-        VideoLike videoLike = videoLikeRepository.save(new VideoLike(video, other));
+        // 3. Video likes (VideoLike is always persisted, so its user and video must be managed, as in likeVideo)
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> videoLikeRepository.save(
+                new VideoLike(videoRepository.findById(videoId).orElseThrow(),
+                        userRepository.findById(other.getId()).orElseThrow())));
 
         // 4. Video views
         VideoView videoView = videoViewRepository.save(new VideoView(video, other));

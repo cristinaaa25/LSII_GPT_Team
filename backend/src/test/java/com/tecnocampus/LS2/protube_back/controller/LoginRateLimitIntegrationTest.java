@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tecnocampus.LS2.protube_back.domain.User;
 import com.tecnocampus.LS2.protube_back.dto.LoginRequestDto;
 import com.tecnocampus.LS2.protube_back.repository.UserRepository;
-import com.tecnocampus.LS2.protube_back.services.LoginRateLimiter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "pro_tube.store.dir=target/test-store/",
         "pro_tube.auth.login-rate-limit.max-attempts=5",
+        "pro_tube.auth.login-rate-limit.ip-max-attempts=10",
         "pro_tube.auth.login-rate-limit.window-minutes=15"
 })
 @AutoConfigureMockMvc
@@ -69,10 +69,6 @@ class LoginRateLimitIntegrationTest {
     @Autowired
     PasswordEncoder passwordEncoder;
 
-    /** Rate limiter bean instance under test. */
-    @Autowired
-    LoginRateLimiter loginRateLimiter;
-
     /** Mocked Clock bean enabling deterministic time travel simulations during tests. */
     @MockBean
     Clock clock;
@@ -86,6 +82,10 @@ class LoginRateLimitIntegrationTest {
     /** Test user Bob entity instance. */
     private User testUserBobEntity;
 
+    /** Client IPs unique to each test, so limiter state (shared by the Spring context) never leaks between tests. */
+    private String ip1;
+    private String ip2;
+
     /**
      * Sets up test data, mocks clock responses, and creates test user records 
      * with randomized unique usernames and emails before each test execution.
@@ -97,6 +97,8 @@ class LoginRateLimitIntegrationTest {
         when(clock.getZone()).thenReturn(ZoneOffset.UTC);
 
         String uniqueRandomSuffix = UUID.randomUUID().toString().substring(0, 8);
+        ip1 = "fd00::" + uniqueRandomSuffix + ":1";
+        ip2 = "fd00::" + uniqueRandomSuffix + ":2";
 
         testUserAliceEntity = userRepository.save(new User(
                 "rl_alice_" + uniqueRandomSuffix,
@@ -116,19 +118,8 @@ class LoginRateLimitIntegrationTest {
      */
     @AfterEach
     void tearDownTestEnvironment() {
-        if (testUserAliceEntity != null) {
-            loginRateLimiter.reset(testUserAliceEntity.getEmail(), "198.51.100.1");
-            loginRateLimiter.reset(testUserAliceEntity.getEmail(), "198.51.100.2");
-            if (testUserAliceEntity.getId() != null) {
-                userRepository.deleteById(testUserAliceEntity.getId());
-            }
-        }
-        if (testUserBobEntity != null) {
-            loginRateLimiter.reset(testUserBobEntity.getEmail(), "198.51.100.1");
-            if (testUserBobEntity.getId() != null) {
-                userRepository.deleteById(testUserBobEntity.getId());
-            }
-        }
+        userRepository.deleteById(testUserAliceEntity.getId());
+        userRepository.deleteById(testUserBobEntity.getId());
     }
 
     /**
@@ -140,34 +131,34 @@ class LoginRateLimitIntegrationTest {
     void returns429AfterFiveFailuresAndRecoversWhenWindowExpires() throws Exception {
         // Step 1: Accumulate 5 consecutive failed login attempts
         for (int attemptIndex = 0; attemptIndex < 5; attemptIndex++) {
-            performLoginRequest(testUserAliceEntity.getEmail(), "wrong-pass", "198.51.100.1")
+            performLoginRequest(testUserAliceEntity.getEmail(), "wrong-pass", ip1)
                     .andExpect(status().isUnauthorized());
         }
 
         // Step 2: Verify 6th attempt within the active window is blocked (HTTP 429) even with correct credentials
-        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", "198.51.100.1")
+        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", ip1)
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string(HttpHeaders.RETRY_AFTER, "900"))
                 .andExpect(jsonPath("$.detail").value("Too many failed login attempts. Please try again in 15 minutes."));
 
         // Step 3: Verify isolation - same IP with different user, and same user with different IP remain unaffected
-        performLoginRequest(testUserBobEntity.getEmail(), "correct-pass", "198.51.100.1")
+        performLoginRequest(testUserBobEntity.getEmail(), "correct-pass", ip1)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty());
 
-        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", "198.51.100.2")
+        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", ip2)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty());
 
         // Step 4: Advance clock to 14m 59s; verify client is still blocked with 1 second retry-after
         when(clock.instant()).thenReturn(baseTimeInstant.plus(Duration.ofMinutes(14).plusSeconds(59)));
-        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", "198.51.100.1")
+        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", ip1)
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string(HttpHeaders.RETRY_AFTER, "1"));
 
         // Step 5: Advance clock to exactly 15 minutes; verify lockout expires and login succeeds
         when(clock.instant()).thenReturn(baseTimeInstant.plus(Duration.ofMinutes(15)));
-        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", "198.51.100.1")
+        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", ip1)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty());
     }
@@ -179,23 +170,83 @@ class LoginRateLimitIntegrationTest {
     void successfulLoginResetsFailureCounter() throws Exception {
         // Accumulate 4 failed attempts (just below threshold of 5)
         for (int attemptIndex = 0; attemptIndex < 4; attemptIndex++) {
-            performLoginRequest(testUserAliceEntity.getEmail(), "wrong-pass", "198.51.100.1")
+            performLoginRequest(testUserAliceEntity.getEmail(), "wrong-pass", ip1)
                     .andExpect(status().isUnauthorized());
         }
 
         // Successful login should reset failure counter
-        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", "198.51.100.1")
+        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", ip1)
                 .andExpect(status().isOk());
 
         // Accumulate another 5 failed attempts after reset
         for (int attemptIndex = 0; attemptIndex < 5; attemptIndex++) {
-            performLoginRequest(testUserAliceEntity.getEmail(), "wrong-pass", "198.51.100.1")
+            performLoginRequest(testUserAliceEntity.getEmail(), "wrong-pass", ip1)
                     .andExpect(status().isUnauthorized());
         }
 
         // 6th failed attempt after reset should now trigger rate-limit blocking (HTTP 429)
-        performLoginRequest(testUserAliceEntity.getEmail(), "wrong-pass", "198.51.100.1")
+        performLoginRequest(testUserAliceEntity.getEmail(), "wrong-pass", ip1)
                 .andExpect(status().isTooManyRequests());
+    }
+
+    /**
+     * The limit is per account, not per typed identifier: failures by username also lock the email login.
+     */
+    @Test
+    void failuresByUsernameAlsoBlockLoginByEmail() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            performLoginRequest(testUserAliceEntity.getUsername(), "wrong-pass", ip1)
+                    .andExpect(status().isUnauthorized());
+        }
+
+        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", ip1)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "900"));
+        performLoginRequest(testUserAliceEntity.getEmail().toUpperCase(), "correct-pass", ip1)
+                .andExpect(status().isTooManyRequests());
+    }
+
+    /**
+     * A successful login by email resets the counter that failures by username filled.
+     */
+    @Test
+    void successByEmailResetsFailuresByUsername() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            performLoginRequest(testUserAliceEntity.getUsername(), "wrong-pass", ip1)
+                    .andExpect(status().isUnauthorized());
+        }
+        performLoginRequest(testUserAliceEntity.getEmail(), "correct-pass", ip1)
+                .andExpect(status().isOk());
+
+        for (int i = 0; i < 4; i++) {
+            performLoginRequest(testUserAliceEntity.getUsername(), "wrong-pass", ip1)
+                    .andExpect(status().isUnauthorized());
+        }
+        performLoginRequest(testUserAliceEntity.getUsername(), "correct-pass", ip1)
+                .andExpect(status().isOk());
+    }
+
+    /**
+     * One IP spraying many identifiers is throttled by the per-IP limit (10 in this test) for every account,
+     * while other IPs keep working.
+     */
+    @Test
+    void sprayingManyIdentifiersFromOneIpIsThrottled() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            performLoginRequest("ghost" + i + "@example.com", "wrong-pass", ip1)
+                    .andExpect(status().isUnauthorized());
+        }
+
+        performLoginRequest("ghost-new@example.com", "wrong-pass", ip1)
+                .andExpect(status().isTooManyRequests());
+        performLoginRequest(testUserBobEntity.getEmail(), "correct-pass", ip1)
+                .andExpect(status().isTooManyRequests());
+        performLoginRequest(testUserBobEntity.getEmail(), "correct-pass", ip2)
+                .andExpect(status().isOk());
+
+        when(clock.instant()).thenReturn(baseTimeInstant.plus(Duration.ofMinutes(15)));
+        performLoginRequest(testUserBobEntity.getEmail(), "correct-pass", ip1)
+                .andExpect(status().isOk());
     }
 
     /**

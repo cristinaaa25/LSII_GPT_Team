@@ -44,7 +44,7 @@ public interface VideoViewRepository extends JpaRepository<VideoView, Long> {
     }
 
     /**
-     * Distinct videos viewed by {@code viewerId}, ordered by most recent view first.
+     * Distinct videos viewed by {@code viewerId} and not hidden from their history, most recent view first.
      * Uses a single grouped query projecting directly into {@link HistoryVideoDto} to avoid N+1 selects.
      */
     @Query(value = """
@@ -54,22 +54,25 @@ public interface VideoViewRepository extends JpaRepository<VideoView, Long> {
             FROM VideoView vv
             JOIN vv.video v
             JOIN v.uploader u
-            WHERE vv.viewer.id = :viewerId
+            WHERE vv.viewer.id = :viewerId AND vv.hiddenFromHistory = false
             GROUP BY v.id, v.title, u.username, v.duration, v.viewCount, v.thumbnailUrl
             ORDER BY MAX(vv.viewedAt) DESC, MAX(vv.id) DESC
             """,
             countQuery = """
             SELECT COUNT(DISTINCT vv.video.id)
             FROM VideoView vv
-            WHERE vv.viewer.id = :viewerId
+            WHERE vv.viewer.id = :viewerId AND vv.hiddenFromHistory = false
             """)
     Page<HistoryVideoDto> findHistoryByViewerId(@Param("viewerId") Long viewerId, Pageable pageable);
 
     /**
-     * Clears {@code viewerId}'s watch history by detaching the user from their views,
-     * keeping the view rows intact so video view counts and uploader analytics do not change.
+     * Clears {@code viewerId}'s watch history by hiding their views from it. The rows keep their viewer, so view
+     * counts, authenticated views in uploader analytics and the per-user view dedupe do not change.
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE VideoView vv SET vv.viewer = null WHERE vv.viewer.id = :viewerId")
-    int clearViewerByViewerId(@Param("viewerId") Long viewerId);
+    @Query("""
+            UPDATE VideoView vv SET vv.hiddenFromHistory = true
+            WHERE vv.viewer.id = :viewerId AND vv.hiddenFromHistory = false
+            """)
+    int hideHistoryByViewerId(@Param("viewerId") Long viewerId);
 }

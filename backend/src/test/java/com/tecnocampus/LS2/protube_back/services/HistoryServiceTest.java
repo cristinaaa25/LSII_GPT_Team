@@ -86,8 +86,8 @@ class HistoryServiceTest {
     }
 
     @Test
-    void clearHistoryDetachesViewerFromUserViews() {
+    void clearHistoryHidesUserViewsFromHistory() {
         service.clearHistory("alice");
-        verify(videoViewRepository).clearViewerByViewerId(1L);
+        verify(videoViewRepository).hideHistoryByViewerId(1L);
     }
 }

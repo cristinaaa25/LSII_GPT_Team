@@ -1,11 +1,3 @@
-/**
- * @file LoginRateLimiterTest.java
- * @description Comprehensive JUnit 5 unit test suite validating the behavior of the LoginRateLimiter service component.
- * Covers lockout enforcement after maximum failed attempts, window sliding expiration, successful login resets,
- * independent tracking across multiple users/IPs, input normalization, opportunistic and scheduled cleanups,
- * thread safety under concurrent execution, and strict constructor configuration validation.
- */
-
 package com.tecnocampus.LS2.protube_back.services;
 
 import com.tecnocampus.LS2.protube_back.exception.TooManyLoginAttemptsException;
@@ -19,284 +11,257 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Class LoginRateLimiterTest
- *
- * Verifies time-dependent rate-limiting logic, thread safety, and edge cases using a custom mutable clock.
- */
 class LoginRateLimiterTest {
 
-    /** Fixed start timestamp for deterministic test time evaluations. */
-    private static final Instant TEST_BASE_START_INSTANT = Instant.parse("2026-12-01T10:00:00Z");
+    private static final Instant START = Instant.parse("2026-12-01T10:00:00Z");
+    private static final String ALICE = LoginRateLimiter.accountKey(1L);
+    private static final String BOB = LoginRateLimiter.accountKey(2L);
+    private static final String IP = "10.0.0.1";
 
-    /** Custom mutable clock instance allowing simulated time travel during unit tests. */
-    private MutableClock testMutableClockInstance;
+    private MutableClock clock;
+    private LoginRateLimiter limiter;
 
-    /** Rate limiter service instance under test. */
-    private LoginRateLimiter loginRateLimiterInstance;
-
-    /**
-     * Initializes the mutable clock and instantiates the LoginRateLimiter with standard test thresholds 
-     * (max 5 attempts, 15-minute window) prior to each test execution.
-     */
     @BeforeEach
-    void setUpTestFixture() {
-        testMutableClockInstance = new MutableClock(TEST_BASE_START_INSTANT);
-        loginRateLimiterInstance = new LoginRateLimiter(5, 15, testMutableClockInstance);
+    void setUp() {
+        clock = new MutableClock(START);
+        limiter = new LoginRateLimiter(5, 50, 15, clock);
     }
 
-    /**
-     * Verifies that exceeding the maximum 5 failed login attempts triggers a TooManyLoginAttemptsException 
-     * with the correct 900-second retry-after duration and formatted message.
-     */
+    private void fail(LoginRateLimiter target, String account, String ip, int times) {
+        for (int i = 0; i < times; i++) {
+            target.acquire(account, ip);
+        }
+    }
+
     @Test
     void blocksAfterFiveFailuresWithinWindowAndReportsRetryAfter() {
-        // Step 1: Simulate 5 failed login attempts
-        for (int attemptCounter = 0; attemptCounter < 5; attemptCounter++) {
-            loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1");
-            loginRateLimiterInstance.recordFailure("alice@example.com", "10.0.0.1");
-        }
+        fail(limiter, ALICE, IP, 5);
 
-        // Step 2: Verify 6th attempt throws TooManyLoginAttemptsException with 900 seconds retry interval
-        assertThatThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1"))
+        assertThatThrownBy(() -> limiter.acquire(ALICE, IP))
                 .isInstanceOf(TooManyLoginAttemptsException.class)
-                .satisfies(thrownException -> {
-                    TooManyLoginAttemptsException rateLimitException = (TooManyLoginAttemptsException) thrownException;
-                    assertThat(rateLimitException.getRetryAfterSeconds()).isEqualTo(900L);
-                    assertThat(rateLimitException.getMessage()).contains("15 minutes");
+                .satisfies(e -> {
+                    TooManyLoginAttemptsException ex = (TooManyLoginAttemptsException) e;
+                    assertThat(ex.getRetryAfterSeconds()).isEqualTo(900L);
+                    assertThat(ex.getMessage()).contains("15 minutes");
                 });
     }
 
-    /**
-     * Verifies that a successful login event completely resets the failure counter and purges tracked entries.
-     */
     @Test
-    void resetsCounterOnSuccessfulLogin() {
-        // Accumulate 4 failures (below threshold)
-        for (int attemptCounter = 0; attemptCounter < 4; attemptCounter++) {
-            loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1");
-            loginRateLimiterInstance.recordFailure("alice@example.com", "10.0.0.1");
-        }
+    void successResetsTheAccountCounter() {
+        fail(limiter, ALICE, IP, 4);
 
-        // Invoke reset (simulating successful login)
-        loginRateLimiterInstance.reset("alice@example.com", "10.0.0.1");
-        assertThat(loginRateLimiterInstance.trackedEntryCount()).isZero();
+        limiter.recordSuccess(limiter.acquire(ALICE, IP));
+        assertThat(limiter.trackedEntryCount()).isEqualTo(1); // only the IP window (4 failures) remains
 
-        // Accumulate another 5 failures after reset
-        for (int attemptCounter = 0; attemptCounter < 5; attemptCounter++) {
-            loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1");
-            loginRateLimiterInstance.recordFailure("alice@example.com", "10.0.0.1");
-        }
-
-        // Verify lockout is triggered again
-        assertThatThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1"))
-                .isInstanceOf(TooManyLoginAttemptsException.class);
+        fail(limiter, ALICE, IP, 5);
+        assertThatThrownBy(() -> limiter.acquire(ALICE, IP)).isInstanceOf(TooManyLoginAttemptsException.class);
     }
 
-    /**
-     * Verifies that rate-limiting lockout automatically expires once the 15-minute window elapses,
-     * correctly reporting decreasing retry-after seconds as time advances.
-     */
+    @Test
+    void recordSuccessIgnoresNull() {
+        assertThatNoException().isThrownBy(() -> limiter.recordSuccess(null));
+    }
+
     @Test
     void unblocksWhenWindowExpiresUsingFixedClock() {
-        // Accumulate 5 failures to trigger lockout
-        for (int attemptCounter = 0; attemptCounter < 5; attemptCounter++) {
-            loginRateLimiterInstance.recordFailure("alice@example.com", "10.0.0.1");
-        }
+        fail(limiter, ALICE, IP, 5);
 
-        // Advance clock to 14m 59s 200ms; verify remaining retry after is 1 second
-        testMutableClockInstance.advance(Duration.ofMinutes(14).plusSeconds(59).plusMillis(200));
-        assertThatThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1"))
+        clock.advance(Duration.ofMinutes(14).plusSeconds(59).plusMillis(200));
+        assertThatThrownBy(() -> limiter.acquire(ALICE, IP))
                 .isInstanceOf(TooManyLoginAttemptsException.class)
-                .satisfies(thrownException -> {
-                    TooManyLoginAttemptsException rateLimitException = (TooManyLoginAttemptsException) thrownException;
-                    assertThat(rateLimitException.getRetryAfterSeconds()).isEqualTo(1L);
-                    assertThat(rateLimitException.getMessage()).contains("1 second");
+                .satisfies(e -> {
+                    TooManyLoginAttemptsException ex = (TooManyLoginAttemptsException) e;
+                    assertThat(ex.getRetryAfterSeconds()).isEqualTo(1L);
+                    assertThat(ex.getMessage()).contains("1 second");
                 });
 
-        // Advance clock to exactly 15 minutes; verify lockout expires and requests are allowed
-        testMutableClockInstance.setInstant(TEST_BASE_START_INSTANT.plus(Duration.ofMinutes(15)));
-        assertThatNoException().isThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1"));
-        assertThat(loginRateLimiterInstance.trackedEntryCount()).isZero();
+        clock.setInstant(START.plus(Duration.ofMinutes(15)));
+        assertThatNoException().isThrownBy(() -> limiter.recordSuccess(limiter.acquire(ALICE, IP)));
     }
 
-    /**
-     * Verifies that repeated blocked attempts during an active lockout do not extend the expiration window.
-     */
     @Test
     void blockedAttemptDoesNotExtendWindow() {
-        for (int attemptCounter = 0; attemptCounter < 5; attemptCounter++) {
-            loginRateLimiterInstance.recordFailure("alice@example.com", "10.0.0.1");
-        }
+        fail(limiter, ALICE, IP, 5);
 
-        // Advance 10 minutes; verify remaining retry time is 300 seconds (5 minutes remaining)
-        testMutableClockInstance.advance(Duration.ofMinutes(10));
-        assertThatThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1"))
+        clock.advance(Duration.ofMinutes(10));
+        assertThatThrownBy(() -> limiter.acquire(ALICE, IP))
                 .isInstanceOf(TooManyLoginAttemptsException.class)
-                .satisfies(thrownException -> assertThat(((TooManyLoginAttemptsException) thrownException).getRetryAfterSeconds()).isEqualTo(300L));
+                .satisfies(e -> assertThat(((TooManyLoginAttemptsException) e).getRetryAfterSeconds())
+                        .isEqualTo(300L));
 
-        // Advance remaining 5 minutes; verify lockout window completes and access is granted
-        testMutableClockInstance.advance(Duration.ofMinutes(5));
-        assertThatNoException().isThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1"));
+        clock.advance(Duration.ofMinutes(5));
+        assertThatNoException().isThrownBy(() -> limiter.acquire(ALICE, IP));
     }
 
-    /**
-     * Verifies that rate-limiting buckets are isolated and tracked independently across different user identifiers 
-     * and different client IP addresses.
-     */
     @Test
-    void tracksDifferentUsersAndDifferentIpsIndependently() {
-        for (int attemptCounter = 0; attemptCounter < 5; attemptCounter++) {
-            loginRateLimiterInstance.recordFailure("alice@example.com", "10.0.0.1");
-        }
+    void tracksDifferentAccountsAndDifferentIpsIndependently() {
+        fail(limiter, ALICE, IP, 5);
 
-        // Alice on IP 10.0.0.1 is blocked
-        assertThatThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.1"))
-                .isInstanceOf(TooManyLoginAttemptsException.class);
-
-        // Bob on IP 10.0.0.1 is not blocked
-        assertThatNoException().isThrownBy(() -> loginRateLimiterInstance.checkAllowed("bob@example.com", "10.0.0.1"));
-
-        // Alice on IP 10.0.0.2 is not blocked
-        assertThatNoException().isThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", "10.0.0.2"));
+        assertThatThrownBy(() -> limiter.acquire(ALICE, IP)).isInstanceOf(TooManyLoginAttemptsException.class);
+        assertThatNoException().isThrownBy(() -> limiter.acquire(BOB, IP));
+        assertThatNoException().isThrownBy(() -> limiter.acquire(ALICE, "10.0.0.2"));
     }
 
-    /**
-     * Verifies that email/username identifiers and blank client IP strings are properly normalized 
-     * (case-insensitive, trimmed whitespace, default 'unknown' IP).
-     */
     @Test
-    void normalizesIdentifierCaseAndWhitespaceAndBlankIp() {
-        for (int attemptCounter = 0; attemptCounter < 5; attemptCounter++) {
-            loginRateLimiterInstance.recordFailure("  Alice@Example.com ", "  ");
-        }
+    void identifierKeyIsNormalizedAndBlankIpIsUnknown() {
+        assertThat(LoginRateLimiter.identifierKey("  Ghost@Example.com ")).isEqualTo("identifier:ghost@example.com");
+        assertThat(LoginRateLimiter.identifierKey(null)).isEqualTo("identifier:");
+        assertThat(LoginRateLimiter.accountKey(7L)).isEqualTo("user:7");
+        assertThat(LoginRateLimiter.accountKey(7L)).isNotEqualTo(LoginRateLimiter.identifierKey("user:7"));
 
-        // Checking with lowercase identifier and null IP matches the normalized stored bucket
-        assertThatThrownBy(() -> loginRateLimiterInstance.checkAllowed("alice@example.com", null))
+        fail(limiter, LoginRateLimiter.identifierKey("  Ghost@Example.com "), "  ", 5);
+        assertThatThrownBy(() -> limiter.acquire(LoginRateLimiter.identifierKey("ghost@example.com"), null))
                 .isInstanceOf(TooManyLoginAttemptsException.class);
     }
 
-    /**
-     * Verifies that cleanup methods remove expired rate-limiting entries while preserving active unexpired entries.
-     */
+    @Test
+    void blocksAnIpThatSpraysManyAccounts() {
+        LoginRateLimiter small = new LoginRateLimiter(5, 10, 15, clock);
+        for (int i = 0; i < 10; i++) {
+            small.acquire(LoginRateLimiter.identifierKey("user" + i), IP);
+        }
+
+        // Fresh accounts from the same IP are now blocked for the rest of the IP window...
+        assertThatThrownBy(() -> small.acquire(LoginRateLimiter.identifierKey("user-new"), IP))
+                .isInstanceOf(TooManyLoginAttemptsException.class)
+                .satisfies(e -> assertThat(((TooManyLoginAttemptsException) e).getRetryAfterSeconds())
+                        .isEqualTo(900L));
+        // ...without counting that blocked attempt against the account
+        assertThatNoException().isThrownBy(() -> small.acquire(LoginRateLimiter.identifierKey("user-new"), "10.0.0.2"));
+        // Other IPs are not affected
+        assertThatNoException().isThrownBy(() -> small.acquire(ALICE, "10.0.0.3"));
+
+        clock.advance(Duration.ofMinutes(15));
+        assertThatNoException().isThrownBy(() -> small.acquire(LoginRateLimiter.identifierKey("user-new"), IP));
+    }
+
+    @Test
+    void blockedByIpReleasesTheAccountReservation() {
+        LoginRateLimiter small = new LoginRateLimiter(2, 1, 15, clock);
+        small.acquire(BOB, IP);
+
+        // Alice is blocked by the IP limit three times; her own counter must stay untouched
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> small.acquire(ALICE, IP)).isInstanceOf(TooManyLoginAttemptsException.class);
+        }
+        assertThatNoException().isThrownBy(() -> small.acquire(ALICE, "10.0.0.2"));
+        assertThatNoException().isThrownBy(() -> small.acquire(ALICE, "10.0.0.3"));
+        assertThat(small.trackedEntryCount()).isEqualTo(6); // Bob+IP, Alice on .2 and .3, three IP windows
+    }
+
+    @Test
+    void successfulLoginsGiveTheirIpSlotBack() {
+        LoginRateLimiter small = new LoginRateLimiter(5, 3, 15, clock);
+        for (int i = 0; i < 10; i++) {
+            small.recordSuccess(small.acquire(LoginRateLimiter.accountKey((long) i), IP));
+        }
+        assertThat(small.trackedEntryCount()).isZero();
+
+        // Releasing a slot of an IP window that already expired and restarted does not touch the new window
+        LoginRateLimiter.Attempt old = small.acquire(ALICE, IP);
+        clock.advance(Duration.ofMinutes(15));
+        small.acquire(BOB, IP);
+        small.acquire(BOB, IP);
+        small.recordSuccess(old);
+        small.acquire(BOB, IP);
+        assertThatThrownBy(() -> small.acquire(BOB, IP)).isInstanceOf(TooManyLoginAttemptsException.class);
+    }
+
     @Test
     void cleansUpExpiredEntriesWithoutRemovingActiveOnes() {
-        loginRateLimiterInstance.recordFailure("expired@example.com", "10.0.0.1");
+        limiter.acquire(ALICE, IP);
+        clock.advance(Duration.ofMinutes(10));
+        limiter.acquire(BOB, "10.0.0.2");
+        assertThat(limiter.trackedEntryCount()).isEqualTo(4);
 
-        // Advance 10 minutes and record failure for a second active user
-        testMutableClockInstance.advance(Duration.ofMinutes(10));
-        loginRateLimiterInstance.recordFailure("active@example.com", "10.0.0.2");
-        assertThat(loginRateLimiterInstance.trackedEntryCount()).isEqualTo(2);
+        clock.advance(Duration.ofMinutes(6));
+        limiter.cleanupExpiredEntries();
 
-        // Advance 6 more minutes (expired user window > 15m, active user window < 15m) and run cleanup
-        testMutableClockInstance.advance(Duration.ofMinutes(6));
-        loginRateLimiterInstance.cleanupExpiredEntries();
-
-        // Expired entry removed, active entry retained
-        assertThat(loginRateLimiterInstance.trackedEntryCount()).isEqualTo(1);
-        assertThatNoException().isThrownBy(() -> loginRateLimiterInstance.checkAllowed("expired@example.com", "10.0.0.1"));
-
-        // Verify active user still enforces rate limiting after reaching threshold
-        for (int attemptCounter = 0; attemptCounter < 4; attemptCounter++) {
-            loginRateLimiterInstance.recordFailure("active@example.com", "10.0.0.2");
-        }
-        assertThatThrownBy(() -> loginRateLimiterInstance.checkAllowed("active@example.com", "10.0.0.2"))
-                .isInstanceOf(TooManyLoginAttemptsException.class);
+        assertThat(limiter.trackedEntryCount()).isEqualTo(2);
+        fail(limiter, BOB, "10.0.0.2", 4);
+        assertThatThrownBy(() -> limiter.acquire(BOB, "10.0.0.2")).isInstanceOf(TooManyLoginAttemptsException.class);
     }
 
-    /**
-     * Verifies that opportunistic cleanup is triggered when checking allowed after a window has elapsed.
-     */
     @Test
     void triggersOpportunisticCleanupAfterWindowElapses() {
-        loginRateLimiterInstance.recordFailure("old@example.com", "10.0.0.1");
-        assertThat(loginRateLimiterInstance.trackedEntryCount()).isEqualTo(1);
+        limiter.acquire(ALICE, IP);
+        assertThat(limiter.trackedEntryCount()).isEqualTo(2);
 
-        // Advance past window duration and check a fresh user
-        testMutableClockInstance.advance(Duration.ofMinutes(16));
-        loginRateLimiterInstance.checkAllowed("fresh@example.com", "10.0.0.2");
+        clock.advance(Duration.ofMinutes(16));
+        limiter.recordSuccess(limiter.acquire(BOB, "10.0.0.2"));
 
-        // Old expired entry should be opportunistically cleaned up
-        assertThat(loginRateLimiterInstance.trackedEntryCount()).isZero();
+        assertThat(limiter.trackedEntryCount()).isZero();
     }
 
-    /**
-     * Verifies thread safety and correct concurrent failure accumulation using a multi-threaded executor service pool.
-     */
     @Test
-    void handlesConcurrentFailuresSafely() throws Exception {
-        LoginRateLimiter concurrentRateLimiterInstance = new LoginRateLimiter(20, 15, testMutableClockInstance);
-        ExecutorService threadExecutorPool = Executors.newFixedThreadPool(8);
-
+    void concurrentAttemptsNeverExceedMaxAttempts() throws Exception {
+        int threads = 40;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger allowed = new AtomicInteger();
+        AtomicInteger blocked = new AtomicInteger();
         try {
-            List<Callable<Void>> concurrentTasksList = new ArrayList<>();
-            for (int taskIndex = 0; taskIndex < 20; taskIndex++) {
-                concurrentTasksList.add(() -> {
-                    concurrentRateLimiterInstance.recordFailure("concurrent@example.com", "10.0.0.9");
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        limiter.acquire(ALICE, IP);
+                        allowed.incrementAndGet();
+                    } catch (TooManyLoginAttemptsException e) {
+                        blocked.incrementAndGet();
+                    }
                     return null;
-                });
+                }));
             }
-
-            List<Future<Void>> executionFuturesList = threadExecutorPool.invokeAll(concurrentTasksList);
-            for (Future<Void> futureTaskResult : executionFuturesList) {
-                futureTaskResult.get();
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get(10, TimeUnit.SECONDS);
             }
         } finally {
-            threadExecutorPool.shutdownNow();
+            pool.shutdownNow();
         }
 
-        // Verify that exactly 20 failures were safely recorded concurrently without race conditions
-        assertThatThrownBy(() -> concurrentRateLimiterInstance.checkAllowed("concurrent@example.com", "10.0.0.9"))
-                .isInstanceOf(TooManyLoginAttemptsException.class);
+        assertThat(allowed.get()).isEqualTo(5);
+        assertThat(blocked.get()).isEqualTo(threads - 5);
     }
 
-    /**
-     * Verifies constructor input validation rules (rejecting invalid maxAttempts or windowMinutes) 
-     * and robust fallback handling when a null Clock is provided.
-     */
     @Test
     void validatesConfigurationAndDefaultsNullClock() {
-        // Assert invalid maxAttempts throws IllegalArgumentException
-        assertThatThrownBy(() -> new LoginRateLimiter(0, 15, testMutableClockInstance))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LoginRateLimiter(0, 50, 15, clock)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LoginRateLimiter(5, 0, 15, clock)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LoginRateLimiter(5, 50, 0, clock)).isInstanceOf(IllegalArgumentException.class);
 
-        // Assert invalid windowMinutes throws IllegalArgumentException
-        assertThatThrownBy(() -> new LoginRateLimiter(5, 0, testMutableClockInstance))
-                .isInstanceOf(IllegalArgumentException.class);
-
-        // Assert null clock defaults safely to system UTC clock
-        LoginRateLimiter defaultClockLimiterInstance = new LoginRateLimiter(1, 15, null);
-        defaultClockLimiterInstance.recordFailure("u@example.com", "127.0.0.1");
-
-        assertThatThrownBy(() -> defaultClockLimiterInstance.checkAllowed("u@example.com", "127.0.0.1"))
+        LoginRateLimiter defaultClock = new LoginRateLimiter(1, 50, 15, null);
+        defaultClock.acquire("u", "127.0.0.1");
+        assertThatThrownBy(() -> defaultClock.acquire("u", "127.0.0.1"))
                 .isInstanceOf(TooManyLoginAttemptsException.class);
     }
 
-    /**
-     * Private helper class implementing a mutable Clock for testing time-dependent rate-limiting behavior.
-     */
     private static final class MutableClock extends Clock {
-        private Instant currentClockInstant;
+        private Instant now;
 
-        private MutableClock(Instant initialInstant) {
-            this.currentClockInstant = initialInstant;
+        private MutableClock(Instant now) {
+            this.now = now;
         }
 
-        void setInstant(Instant targetInstant) {
-            this.currentClockInstant = targetInstant;
+        void setInstant(Instant instant) {
+            this.now = instant;
         }
 
-        void advance(Duration timeDurationToAdd) {
-            this.currentClockInstant = this.currentClockInstant.plus(timeDurationToAdd);
+        void advance(Duration duration) {
+            this.now = this.now.plus(duration);
         }
 
         @Override
@@ -305,13 +270,13 @@ class LoginRateLimiterTest {
         }
 
         @Override
-        public Clock withZone(ZoneId zoneId) {
+        public Clock withZone(ZoneId zone) {
             return this;
         }
 
         @Override
         public Instant instant() {
-            return currentClockInstant;
+            return now;
         }
     }
 }

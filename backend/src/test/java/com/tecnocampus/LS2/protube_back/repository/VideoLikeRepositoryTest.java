@@ -88,6 +88,35 @@ class VideoLikeRepositoryTest {
     }
 
     @Test
+    void savingADuplicateLikeInsertsAndFailsInsteadOfMerging() {
+        // A concurrent request already committed this like; this request has not loaded it
+        entityManager.persistAndFlush(new VideoLike(video, liker));
+        entityManager.clear();
+        // Like VideoService.likeVideo, the request loads the user and video in its own persistence context
+        Video managedVideo = entityManager.find(Video.class, video.getId());
+        User managedLiker = entityManager.find(User.class, liker.getId());
+
+        // save() must persist (INSERT) a new VideoLike, not merge() it into the existing row
+        assertThatThrownBy(() -> videoLikeRepository.saveAndFlush(new VideoLike(managedVideo, managedLiker)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void videoLikeIsNewUntilPersistedOrLoaded() {
+        VideoLike like = new VideoLike(video, liker);
+        assertThat(like.isNew()).isTrue();
+        assertThat(like.getId()).isEqualTo(new VideoLikeId(liker.getId(), video.getId()));
+        assertThat(new VideoLike().getId()).isEqualTo(new VideoLikeId(null, null));
+
+        entityManager.persistAndFlush(like);
+        assertThat(like.isNew()).isFalse();
+
+        entityManager.clear();
+        VideoLike loaded = videoLikeRepository.findByVideoIdAndUserId(video.getId(), liker.getId()).orElseThrow();
+        assertThat(loaded.isNew()).isFalse();
+    }
+
+    @Test
     void testCascadeDeleteOnUser() {
         VideoLike like = new VideoLike(video, liker);
         entityManager.persistFlushFind(like);

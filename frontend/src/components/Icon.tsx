@@ -17,7 +17,9 @@ export type IconName =
   | 'volume'
   | 'volume-off'
   | 'maximize'
-  | 'minimize';
+  | 'minimize'
+  | 'globe'
+  | 'chevron-down';
 
 interface Props {
   name: IconName;
@@ -69,6 +71,13 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
   maximize: <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />,
   minimize: <path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4" />,
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+    </>
+  ),
+  'chevron-down': <path d="m6 9 6 6 6-6" />,
 };
 
 /** Small decorative icon for buttons; the button text (or its aria-label) carries the meaning. */

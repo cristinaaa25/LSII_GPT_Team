@@ -110,10 +110,16 @@ mvn spring-boot:run
 
 ### Login rate limiting
 
-`POST /api/auth/login` limits consecutive failed login attempts per `(username/email, client IP)` pair using an in-memory store configured in `backend/src/main/resources/application.properties`:
+`POST /api/auth/login` limits failed login attempts with an in-memory store configured in `backend/src/main/resources/application.properties`:
 
-* `pro_tube.auth.login-rate-limit.max-attempts` (default `5`)
-* `pro_tube.auth.login-rate-limit.window-minutes` (default `15`)
+* `pro_tube.auth.login-rate-limit.max-attempts` (default `5`): failures per account and client IP. The account is the
+  user, so failures by username and by email share one counter (an unknown identifier is counted on its own).
+  A successful login resets it.
+* `pro_tube.auth.login-rate-limit.ip-max-attempts` (default `50`): failures per client IP across all accounts, so one
+  IP cannot spray guesses over many usernames. A successful login does not reset it.
+* `pro_tube.auth.login-rate-limit.window-minutes` (default `15`): fixed window for both limits.
+
+Each attempt is reserved before the password is checked, so concurrent requests cannot go over the limits.
 
 > **Per-instance limitation:** The rate-limit counters live in memory inside each backend JVM process (with no external cache or database). In a multi-instance deployment without sticky sessions, each instance tracks attempts independently.
 
