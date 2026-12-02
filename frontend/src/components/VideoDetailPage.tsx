@@ -19,6 +19,7 @@ import Avatar from './Avatar';
 import VideoPlayer from './VideoPlayer';
 import RelatedVideos from './RelatedVideos';
 import { errorMsg, renderMessage, type Message } from '../i18n/messages';
+import { translateCategory } from '../i18n/labels';
 
 const resolveMediaUrl = (value: string | undefined, fallback: string): string => {
   if (!value) return `${getEnv().MEDIA_BASE_URL}/${fallback}`;
@@ -239,7 +240,7 @@ const VideoDetailPage: React.FC = () => {
               <span className="text-body-secondary small me-2">{t('video.categories')}</span>
               {video.categories.map((cat) => (
                 <span key={cat} className="badge bg-primary-subtle text-primary-emphasis me-1">
-                  {cat}
+                  {translateCategory(cat)}
                 </span>
               ))}
             </div>

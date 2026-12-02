@@ -97,4 +97,29 @@ describe('TagListEditor', () => {
 
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('shows values through formatValue without changing them', () => {
+    const onChange = jest.fn();
+    render(
+      <TagListEditor
+        id="cats"
+        label="Categories"
+        values={['Music']}
+        maxItems={5}
+        maxLength={50}
+        onChange={onChange}
+        formatValue={(value) => (value === 'Music' ? 'Música' : value)}
+      />
+    );
+
+    expect(screen.getByText('Música')).toBeInTheDocument();
+    // Typing the shown label is a duplicate of the stored value
+    fireEvent.change(screen.getByLabelText('Categories'), { target: { value: 'música' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText(/already/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Música' }));
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
 });

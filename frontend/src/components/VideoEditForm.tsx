@@ -4,6 +4,7 @@ import TagListEditor from './TagListEditor';
 import { videoService } from '../services/videoService';
 import type { VideoDetail } from '../types/video';
 import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
+import { translateCategory } from '../i18n/labels';
 import Icon from './Icon';
 
 // Same limits as the backend VideoUpdateRequestDto
@@ -127,6 +128,7 @@ const VideoEditForm: React.FC<Props> = ({ video, onSaved, onCancel }) => {
         maxItems={CATEGORIES_MAX}
         maxLength={CATEGORY_LENGTH_MAX}
         placeholder={t('videoEdit.addCategory')}
+        formatValue={translateCategory}
       />
 
       <div className="d-flex gap-2 justify-content-end">

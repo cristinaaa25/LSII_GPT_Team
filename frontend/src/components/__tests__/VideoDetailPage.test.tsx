@@ -7,6 +7,7 @@ import { AuthContext, AuthContextType } from '../../context/AuthContext';
 import { authService } from '../../services/authService';
 import type { VideoDetail } from '../../types/video';
 import { ToastProvider } from '../../context/ToastProvider';
+import i18n from '../../i18n';
 
 // The page needs the app-level provider; wrap every render in it.
 const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: ToastProvider });
@@ -740,5 +741,24 @@ describe('VideoDetailPage', () => {
       const relatedLink = await screen.findByRole('link', { name: 'Ocean Life' });
       expect(relatedLink).toHaveAttribute('href', '/videos/99');
     });
+  });
+
+  it('translates known categories and keeps user-defined ones and tags as stored', async () => {
+    mockVideoResponse({ ...sampleVideo, categories: ['Music', 'Documentary'], tags: ['music', 'live'] });
+    await act(async () => {
+      await i18n.changeLanguage('es');
+    });
+
+    renderWithRoute();
+
+    expect(await screen.findByText('Música')).toBeInTheDocument();
+    expect(screen.getByText('Documentary')).toBeInTheDocument();
+    expect(screen.getByText('#music')).toBeInTheDocument();
+
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    expect(screen.getByText('Music')).toBeInTheDocument();
+    expect(screen.queryByText('Música')).not.toBeInTheDocument();
   });
 });

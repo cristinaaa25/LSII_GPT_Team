@@ -6,6 +6,7 @@ import { useCategories } from '../hooks/useCategories';
 import VideoCard from './VideoCard';
 import Skeleton from './Skeleton';
 import EmptyState, { EmptyIllustration } from './EmptyState';
+import { translateCategory } from '../i18n/labels';
 
 interface Props {
   pageSize?: number;
@@ -100,7 +101,7 @@ const VideoCatalog = ({
                     className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-soft'}`}
                     onClick={() => handleCategoryChange(cat.name)}
                   >
-                    {cat.name} <span className="pt-chip-count">{cat.count}</span>
+                    {translateCategory(cat.name)} <span className="pt-chip-count">{cat.count}</span>
                   </button>
                 );
               })}
