@@ -41,6 +41,8 @@ export const LoginPage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [retryAfterSeconds]);
 
+  const isRateLimited = retryAfterSeconds !== null && retryAfterSeconds > 0;
+
   const formatRetryTime = (totalSeconds: number): string => {
     if (totalSeconds >= 60) {
       const minutes = Math.floor(totalSeconds / 60);
@@ -52,6 +54,10 @@ export const LoginPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // The submit button is disabled while rate limited; Enter in a field must not bypass it either
+    if (isRateLimited) {
+      return;
+    }
     setError(null);
     setRetryAfterSeconds(null);
 
@@ -82,7 +88,7 @@ export const LoginPage: React.FC = () => {
   };
 
   const alertMessage =
-    retryAfterSeconds !== null && retryAfterSeconds > 0
+    retryAfterSeconds !== null && isRateLimited
       ? t('login.rateLimited', { time: formatRetryTime(retryAfterSeconds) })
       : error;
 
@@ -135,7 +141,7 @@ export const LoginPage: React.FC = () => {
                   />
                 </div>
 
-                <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isLoading}>
+                <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isLoading || isRateLimited}>
                   {isLoading ? t('login.submitting') : t('login.submit')}
                 </button>
               </form>
