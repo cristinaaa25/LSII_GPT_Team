@@ -3,15 +3,25 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { usePlaylists } from '../hooks/usePlaylists';
 import type { PlaylistSummary } from '../types/playlist';
+import { getEnv } from '../utils/Env';
 import Skeleton from './Skeleton';
 import Icon from './Icon';
 import EmptyState from './EmptyState';
 import { errorMsg, msg, renderMessage, type Message } from '../i18n/messages';
 
-/** Protected page listing the user's private playlists ("Watch later" first) with create/rename/delete. */
+const resolveThumbnailUrl = (thumbnail: string | null | undefined): string | null => {
+  if (!thumbnail) return null;
+  const trimmed = thumbnail.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `${getEnv().MEDIA_BASE_URL}/${trimmed.replace(/^\//, '')}`;
+};
+
+/** Protected page listing the user's private playlists ("Watch later", "Liked videos", then custom lists). */
 export const PlaylistsPage: React.FC = () => {
   const { t } = useTranslation();
-  const { playlists, loading, error, createPlaylist, renamePlaylist, deletePlaylist, refresh } = usePlaylists();
+  const { playlists, likedSummary, loading, error, createPlaylist, renamePlaylist, deletePlaylist, refresh } =
+    usePlaylists();
 
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -140,7 +150,7 @@ export const PlaylistsPage: React.FC = () => {
         </div>
       )}
 
-      {playlists.length === 0 && (
+      {playlists.length === 0 && !likedSummary && (
         <EmptyState
           message={t('playlists.empty')}
           description={t('playlists.emptyDescription')}
@@ -148,91 +158,175 @@ export const PlaylistsPage: React.FC = () => {
         />
       )}
 
-      <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3" role="list" aria-label={t('playlists.yours')}>
-        {playlists.map((playlist) => (
-          <div key={playlist.id} className="col" role="listitem">
-            <div className="card h-100 shadow-sm">
-              <div className="card-body d-flex flex-column justify-content-between gap-3">
-                {editingId === playlist.id ? (
-                  <form
-                    onSubmit={(e) => void handleSaveEdit(e, playlist.id)}
-                    className="d-flex align-items-center gap-2"
-                  >
-                    <div className="pt-input-pill pt-input-pill-sm flex-grow-1">
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        aria-label={t('playlists.rename')}
-                        maxLength={100}
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        disabled={renaming}
-                        autoFocus
-                      />
-                      <button type="submit" className="btn btn-primary btn-sm" disabled={renaming}>
-                        <Icon name="check" />
-                        {renaming ? t('playlists.saving') : t('playlists.save')}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={renaming}
-                      onClick={() => setEditingId(null)}
-                    >
-                      {t('playlists.cancel')}
-                    </button>
-                  </form>
-                ) : (
-                  <div>
-                    <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
-                      <h2 className="h5 card-title mb-0 text-truncate">
-                        <Link to={`/playlists/${playlist.id}`} className="text-decoration-none">
-                          {playlist.watchLater ? t('playlists.watchLater') : playlist.name}
-                        </Link>
-                      </h2>
-                      {playlist.watchLater && (
+      {(playlists.length > 0 || likedSummary !== null) && (
+        <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3" role="list" aria-label={t('playlists.yours')}>
+          {playlists
+            .filter((playlist) => playlist.watchLater)
+            .map((playlist) => (
+              <div key={playlist.id} className="col" role="listitem">
+                <div className="card h-100 shadow-sm">
+                  <div className="card-body d-flex flex-column justify-content-between gap-3">
+                    <div>
+                      <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+                        <h2 className="h5 card-title mb-0 text-truncate">
+                          <Link to={`/playlists/${playlist.id}`} className="text-decoration-none">
+                            {t('playlists.watchLater')}
+                          </Link>
+                        </h2>
                         <span className="badge bg-secondary-subtle text-secondary-emphasis">
                           {t('playlists.default')}
                         </span>
+                      </div>
+                      <p className="card-text text-body-secondary small mb-0">
+                        {t('playlists.videoCount', { count: playlist.videoCount })}
+                      </p>
+                    </div>
+
+                    <div className="d-flex justify-content-between align-items-center gap-2">
+                      <Link to={`/playlists/${playlist.id}`} className="btn btn-tint btn-sm">
+                        <Icon name="open" />
+                        {t('playlists.open')}
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+          {likedSummary !== null && (
+            <div key="liked-videos" className="col" role="listitem">
+              <div className="card h-100 shadow-sm">
+                <div className="card-body d-flex flex-column justify-content-between gap-3">
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+                      <h2 className="h5 card-title mb-0 text-truncate">
+                        <Link
+                          to="/playlists/liked"
+                          className="text-decoration-none d-inline-flex align-items-center gap-2"
+                        >
+                          <Icon name="thumbs-up" />
+                          <span>{t('playlists.likedVideos')}</span>
+                        </Link>
+                      </h2>
+                      <span className="badge bg-secondary-subtle text-secondary-emphasis d-inline-flex align-items-center gap-1">
+                        <Icon name="lock" size={12} />
+                        {t('playlists.system')}
+                      </span>
+                    </div>
+                    <div className="d-flex align-items-center justify-content-between gap-2">
+                      <p className="card-text text-body-secondary small mb-0">
+                        {t('playlists.videoCount', { count: likedSummary.videoCount })}
+                      </p>
+                      {resolveThumbnailUrl(likedSummary.thumbnail) && (
+                        <img
+                          src={resolveThumbnailUrl(likedSummary.thumbnail)!}
+                          alt=""
+                          className="rounded object-fit-cover flex-shrink-0"
+                          width={64}
+                          height={36}
+                          loading="lazy"
+                        />
                       )}
                     </div>
-                    <p className="card-text text-body-secondary small mb-0">
-                      {t('playlists.videoCount', { count: playlist.videoCount })}
-                    </p>
                   </div>
-                )}
 
-                <div className="d-flex justify-content-between align-items-center gap-2">
-                  <Link to={`/playlists/${playlist.id}`} className="btn btn-tint btn-sm">
-                    <Icon name="open" />
-                    {t('playlists.open')}
-                  </Link>
-                  {!playlist.watchLater && editingId !== playlist.id && (
-                    <div className="d-flex gap-1">
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleStartEdit(playlist)}>
-                        <Icon name="pencil" />
-                        {t('playlists.renameButton')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-soft-danger btn-sm"
-                        onClick={() => {
-                          setActionError(null);
-                          setDeleteTarget(playlist);
-                        }}
-                      >
-                        <Icon name="trash" />
-                        {t('playlists.delete')}
-                      </button>
-                    </div>
-                  )}
+                  <div className="d-flex justify-content-between align-items-center gap-2">
+                    <Link to="/playlists/liked" className="btn btn-tint btn-sm">
+                      <Icon name="open" />
+                      {t('playlists.open')}
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          )}
+
+          {playlists
+            .filter((playlist) => !playlist.watchLater)
+            .map((playlist) => (
+              <div key={playlist.id} className="col" role="listitem">
+                <div className="card h-100 shadow-sm">
+                  <div className="card-body d-flex flex-column justify-content-between gap-3">
+                    {editingId === playlist.id ? (
+                      <form
+                        onSubmit={(e) => void handleSaveEdit(e, playlist.id)}
+                        className="d-flex align-items-center gap-2"
+                      >
+                        <div className="pt-input-pill pt-input-pill-sm flex-grow-1">
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            aria-label={t('playlists.rename')}
+                            maxLength={100}
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            disabled={renaming}
+                            autoFocus
+                          />
+                          <button type="submit" className="btn btn-primary btn-sm" disabled={renaming}>
+                            <Icon name="check" />
+                            {renaming ? t('playlists.saving') : t('playlists.save')}
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={renaming}
+                          onClick={() => setEditingId(null)}
+                        >
+                          {t('playlists.cancel')}
+                        </button>
+                      </form>
+                    ) : (
+                      <div>
+                        <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+                          <h2 className="h5 card-title mb-0 text-truncate">
+                            <Link to={`/playlists/${playlist.id}`} className="text-decoration-none">
+                              {playlist.name}
+                            </Link>
+                          </h2>
+                        </div>
+                        <p className="card-text text-body-secondary small mb-0">
+                          {t('playlists.videoCount', { count: playlist.videoCount })}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="d-flex justify-content-between align-items-center gap-2">
+                      <Link to={`/playlists/${playlist.id}`} className="btn btn-tint btn-sm">
+                        <Icon name="open" />
+                        {t('playlists.open')}
+                      </Link>
+                      {editingId !== playlist.id && (
+                        <div className="d-flex gap-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => handleStartEdit(playlist)}
+                          >
+                            <Icon name="pencil" />
+                            {t('playlists.renameButton')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-soft-danger btn-sm"
+                            onClick={() => {
+                              setActionError(null);
+                              setDeleteTarget(playlist);
+                            }}
+                          >
+                            <Icon name="trash" />
+                            {t('playlists.delete')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
 
       {deleteTarget && (
         <>

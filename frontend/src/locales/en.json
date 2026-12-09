@@ -52,6 +52,7 @@
       "playlistNameRequired": "The playlist name is required.",
       "playlistNameTooLong": "The playlist name cannot exceed {{max}} characters.",
       "playlistNameReserved": "\"Watch later\" is a reserved name.",
+      "likedPlaylistNameReserved": "\"Liked videos\" is a reserved name.",
       "tagBlank": "Tags cannot be empty.",
       "categoryBlank": "Categories cannot be empty."
     },
@@ -63,6 +64,9 @@
       "clearHistory": "Failed to clear watch history",
       "playlist": "Failed to load playlist",
       "playlists": "Failed to load playlists",
+      "likedVideos": "Failed to load liked videos",
+      "moreLikedVideos": "Failed to load more liked videos",
+      "unlikeVideo": "Failed to remove video from Liked videos",
       "profile": "Failed to load profile",
       "moreVideos": "Failed to load more videos",
       "relatedVideos": "Failed to load related videos",
@@ -86,6 +90,7 @@
     "subscriptions": "Subscriptions",
     "history": "History",
     "playlists": "Playlists",
+    "likedVideos": "Liked videos",
     "analytics": "Analytics",
     "publicProfile": "Public Profile",
     "logout": "Logout",
@@ -343,6 +348,8 @@
   "playlists": {
     "title": "Playlists",
     "watchLater": "Watch later",
+    "likedVideos": "Liked videos",
+    "system": "System",
     "loading": "Loading playlists",
     "loadErrorTitle": "Error Loading Playlists",
     "tryAgain": "Try again",
@@ -393,6 +400,18 @@
     "removeLabel": "Remove {{title}} from playlist",
     "removing": "Removing...",
     "remove": "Remove"
+  },
+  "likedVideos": {
+    "title": "Liked videos",
+    "loading": "Loading liked videos",
+    "loadErrorTitle": "Error Loading Liked Videos",
+    "empty": "Videos you like will appear here",
+    "videos": "Liked videos",
+    "liked": "Liked {{ago}}",
+    "remove": "Remove from Liked videos",
+    "removeLabel": "Remove from Liked videos: {{title}}",
+    "removing": "Removing...",
+    "playAll": "Play all"
   },
   "savePlaylist": {
     "save": "Save",

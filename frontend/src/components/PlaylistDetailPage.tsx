@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { usePlaylistDetail } from '../hooks/usePlaylistDetail';
-import { formatTimeAgo } from '../utils/format';
-import VideoCard from './VideoCard';
+import PlaylistVideoGrid from './PlaylistVideoGrid';
 import Skeleton from './Skeleton';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
@@ -178,33 +177,16 @@ export const PlaylistDetailPage: React.FC = () => {
           }
         />
       ) : (
-        <section aria-label={t('playlistDetail.videos')}>
-          <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
-            {playlist.videos.map((video) => {
-              const addedAgo = formatTimeAgo(video.addedAt);
-              return (
-                <div key={video.id} className="col d-flex flex-column">
-                  <VideoCard video={video} />
-                  <div className="d-flex justify-content-between align-items-center mt-1 gap-2">
-                    <span className="text-body-secondary small">
-                      {addedAgo ? t('playlistDetail.added', { ago: addedAgo }) : ''}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost-danger btn-sm"
-                      aria-label={t('playlistDetail.removeLabel', { title: video.title })}
-                      disabled={removingIds.has(video.id)}
-                      onClick={() => void handleRemoveVideo(video.id)}
-                    >
-                      <Icon name="trash" />
-                      {removingIds.has(video.id) ? t('playlistDetail.removing') : t('playlistDetail.remove')}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <PlaylistVideoGrid
+          sectionLabel={t('playlistDetail.videos')}
+          videos={playlist.videos}
+          addedLabel={(ago) => t('playlistDetail.added', { ago })}
+          removeText={t('playlistDetail.remove')}
+          removingText={t('playlistDetail.removing')}
+          removeAriaLabel={(title) => t('playlistDetail.removeLabel', { title })}
+          removingIds={removingIds}
+          onRemove={(videoId) => void handleRemoveVideo(videoId)}
+        />
       )}
     </div>
   );

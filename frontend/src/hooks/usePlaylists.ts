@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { playlistService } from '../services/playlistService';
-import type { PlaylistSummary } from '../types/playlist';
+import { playlistService, subscribeLikedVideosChanged } from '../services/playlistService';
+import type { LikedVideosSummary, PlaylistSummary } from '../types/playlist';
 import { useTranslation } from 'react-i18next';
 import { errorMsg, renderMessage, type Message } from '../i18n/messages';
 
 interface UsePlaylistsResult {
   playlists: PlaylistSummary[];
+  likedSummary: LikedVideosSummary | null;
   loading: boolean;
   error: string | null;
   createPlaylist: (name: string) => Promise<PlaylistSummary>;
@@ -14,11 +15,12 @@ interface UsePlaylistsResult {
   refresh: () => Promise<void>;
 }
 
-/** Current user's playlists ("Watch later" first) with create, rename, and delete actions. */
+/** Current user's playlists ("Watch later" first) and liked-videos summary with create, rename, and delete actions. */
 export const usePlaylists = (): UsePlaylistsResult => {
   // Re-render on language changes so stored messages are translated again
   useTranslation();
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
+  const [likedSummary, setLikedSummary] = useState<LikedVideosSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setError] = useState<Message | null>(null);
   const error = renderMessage(errorMessage);
@@ -27,8 +29,12 @@ export const usePlaylists = (): UsePlaylistsResult => {
     setLoading(true);
     setError(null);
     try {
-      const data = await playlistService.getMyPlaylists();
-      setPlaylists(data);
+      const [playlistsData, summaryData] = await Promise.all([
+        playlistService.getMyPlaylists(),
+        playlistService.getLikedVideosSummary(),
+      ]);
+      setPlaylists(playlistsData);
+      setLikedSummary(summaryData ?? null);
     } catch (err) {
       setError(errorMsg(err, 'errors.load.playlists'));
     } finally {
@@ -38,6 +44,9 @@ export const usePlaylists = (): UsePlaylistsResult => {
 
   useEffect(() => {
     void refresh();
+    return subscribeLikedVideosChanged(() => {
+      void refresh();
+    });
   }, [refresh]);
 
   const createPlaylist = useCallback(async (name: string): Promise<PlaylistSummary> => {
@@ -59,6 +68,7 @@ export const usePlaylists = (): UsePlaylistsResult => {
 
   return {
     playlists,
+    likedSummary,
     loading,
     error,
     createPlaylist,

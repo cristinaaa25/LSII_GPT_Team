@@ -10,6 +10,7 @@ import Skeleton from './Skeleton';
 import { AuthContext } from '../context/AuthContext';
 import { useVideoDetail } from '../hooks/useVideoDetail';
 import { useToast } from '../hooks/useToast';
+import { invalidateLikedVideos } from '../services/playlistService';
 import { videoService } from '../services/videoService';
 import { getEnv } from '../utils/Env';
 import { formatDate, formatNumber, formatSubscribers, formatViews } from '../utils/format';
@@ -105,6 +106,7 @@ const VideoDetailPage: React.FC = () => {
       } else {
         await videoService.unlikeVideo(video.id);
       }
+      invalidateLikedVideos();
     } catch (err: unknown) {
       setUserLiked(prevLiked);
       setLikeOffset(prevOffset);
