@@ -2,9 +2,11 @@ package com.tecnocampus.LS2.protube_back.controller;
 
 import com.tecnocampus.LS2.protube_back.dto.ChannelDto;
 import com.tecnocampus.LS2.protube_back.dto.HistoryVideoDto;
+import com.tecnocampus.LS2.protube_back.dto.LikedVideosSummaryDto;
 import com.tecnocampus.LS2.protube_back.dto.PageDto;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistRequestDto;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistSummaryDto;
+import com.tecnocampus.LS2.protube_back.dto.PlaylistVideoDto;
 import com.tecnocampus.LS2.protube_back.dto.SubscriptionStatusDto;
 import com.tecnocampus.LS2.protube_back.dto.UpdateProfileRequestDto;
 import com.tecnocampus.LS2.protube_back.dto.UserAnalyticsDto;
@@ -147,6 +149,27 @@ public class UserController {
         }
         PlaylistSummaryDto created = playlistService.createPlaylist(principal.getName(), request.name());
         return ResponseEntity.created(URI.create("/api/playlists/" + created.id())).body(created);
+    }
+
+    /** Videos liked by the current user, newest like first. */
+    @GetMapping("/me/liked-videos")
+    public ResponseEntity<PageDto<PlaylistVideoDto>> getMyLikedVideos(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            Principal principal) {
+        if (principal == null) {
+            throw new BadCredentialsException("Authentication required");
+        }
+        return ResponseEntity.ok(playlistService.getLikedVideos(principal.getName(), page, size));
+    }
+
+    /** Video count and newest liked thumbnail for the derived "Liked videos" card. */
+    @GetMapping("/me/liked-videos/summary")
+    public ResponseEntity<LikedVideosSummaryDto> getMyLikedVideosSummary(Principal principal) {
+        if (principal == null) {
+            throw new BadCredentialsException("Authentication required");
+        }
+        return ResponseEntity.ok(playlistService.getLikedVideosSummary(principal.getName()));
     }
 
     /** Public; {@code subscribedByMe} is false when the request carries no valid token. */

@@ -3,6 +3,8 @@ package com.tecnocampus.LS2.protube_back.services;
 import com.tecnocampus.LS2.protube_back.domain.Playlist;
 import com.tecnocampus.LS2.protube_back.domain.User;
 import com.tecnocampus.LS2.protube_back.domain.Video;
+import com.tecnocampus.LS2.protube_back.dto.LikedVideosSummaryDto;
+import com.tecnocampus.LS2.protube_back.dto.PageDto;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistDetailDto;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistSummaryDto;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistVideoDto;
@@ -13,7 +15,9 @@ import com.tecnocampus.LS2.protube_back.exception.NotFoundException;
 import com.tecnocampus.LS2.protube_back.repository.PlaylistRepository;
 import com.tecnocampus.LS2.protube_back.repository.PlaylistVideoRepository;
 import com.tecnocampus.LS2.protube_back.repository.UserRepository;
+import com.tecnocampus.LS2.protube_back.repository.VideoLikeRepository;
 import com.tecnocampus.LS2.protube_back.repository.VideoRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,21 +41,25 @@ import java.util.Set;
 public class PlaylistService {
 
     public static final String WATCH_LATER_NAME = "Watch later";
+    public static final String LIKED_VIDEOS_NAME = "Liked videos";
     public static final int MAX_NAME_LENGTH = 100;
 
     private final PlaylistRepository playlistRepository;
     private final PlaylistVideoRepository playlistVideoRepository;
     private final UserRepository userRepository;
     private final VideoRepository videoRepository;
+    private final VideoLikeRepository videoLikeRepository;
 
     public PlaylistService(PlaylistRepository playlistRepository,
                            PlaylistVideoRepository playlistVideoRepository,
                            UserRepository userRepository,
-                           VideoRepository videoRepository) {
+                           VideoRepository videoRepository,
+                           VideoLikeRepository videoLikeRepository) {
         this.playlistRepository = playlistRepository;
         this.playlistVideoRepository = playlistVideoRepository;
         this.userRepository = userRepository;
         this.videoRepository = videoRepository;
+        this.videoLikeRepository = videoLikeRepository;
     }
 
     /**
@@ -152,6 +160,27 @@ public class PlaylistService {
         return toSummary(playlist, count, true);
     }
 
+    /** Paginated view of the current user's liked videos, newest like first. */
+    @Transactional(readOnly = true)
+    public PageDto<PlaylistVideoDto> getLikedVideos(String username, int page, int size) {
+        VideoService.validatePage(page, size);
+        User owner = requireUser(username);
+        return PageDto.from(videoLikeRepository.findLikedVideosByUserId(owner.getId(), PageRequest.of(page, size)));
+    }
+
+    /** Count and newest thumbnail for the derived "Liked videos" system playlist. */
+    @Transactional(readOnly = true)
+    public LikedVideosSummaryDto getLikedVideosSummary(String username) {
+        User owner = requireUser(username);
+        long count = videoLikeRepository.countByUserId(owner.getId());
+        if (count == 0) {
+            return new LikedVideosSummaryDto(0L, null);
+        }
+        List<String> thumbs = videoLikeRepository.findLatestLikedThumbnailsByUserId(owner.getId(), PageRequest.of(0, 1));
+        String thumbnail = thumbs.isEmpty() ? null : thumbs.get(0);
+        return new LikedVideosSummaryDto(count, thumbnail);
+    }
+
     public PlaylistSummaryDto removeVideo(String username, Long playlistId, Long videoId) {
         User owner = requireUser(username);
         Playlist playlist = requireOwnedPlaylist(playlistId, owner);
@@ -186,6 +215,9 @@ public class PlaylistService {
         }
         if (WATCH_LATER_NAME.equalsIgnoreCase(trimmed)) {
             throw new InvalidRequestException("\"Watch later\" is a reserved playlist name");
+        }
+        if (LIKED_VIDEOS_NAME.equalsIgnoreCase(trimmed)) {
+            throw new InvalidRequestException("\"Liked videos\" is a reserved playlist name");
         }
         return trimmed;
     }
