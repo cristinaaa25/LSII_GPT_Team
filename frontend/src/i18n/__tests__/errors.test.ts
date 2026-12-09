@@ -39,6 +39,7 @@ describe('translateError', () => {
     [413, 'File size exceeds the 100MB limit', 'The file is larger than 100 MB.'],
     [400, 'Comment must not exceed 2000 characters', 'The comment cannot exceed 2000 characters.'],
     [409, 'A playlist named "Road trip" already exists', 'You already have a playlist with this name.'],
+    [400, '"Liked videos" is a reserved playlist name', '"Liked videos" is a reserved name.'],
     [401, 'Invalid credentials', 'Invalid email/username or password.'],
   ])('maps the known %s "%s" to a field-specific text', (status, detail, expected) => {
     expect(translateError(apiError(status, { detail }), 'upload.failed')).toBe(expected);

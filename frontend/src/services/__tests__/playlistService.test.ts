@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { authService } from '../authService';
-import { playlistService } from '../playlistService';
+import { invalidateLikedVideos, playlistService, subscribeLikedVideosChanged } from '../playlistService';
 
 jest.mock('axios', () => {
   const actualAxios = jest.requireActual('axios');
@@ -87,5 +87,32 @@ describe('playlistService', () => {
     expect(mockedDelete).toHaveBeenCalledWith('other/playlists/2', {
       headers: { Authorization: 'Bearer jwt-token' },
     });
+  });
+
+  it('fetches liked videos and summary and notifies subscribers on invalidation', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: { content: [], page: 0, size: 12, totalElements: 0, totalPages: 0, last: true },
+    });
+    mockedGet.mockResolvedValueOnce({ data: { videoCount: 2, thumbnail: '10.webp' } });
+
+    await playlistService.getLikedVideos(0, 12);
+    expect(mockedGet).toHaveBeenCalledWith('other/users/me/liked-videos', {
+      params: { page: 0, size: 12 },
+      headers: { Authorization: 'Bearer jwt-token' },
+    });
+
+    const summary = await playlistService.getLikedVideosSummary();
+    expect(mockedGet).toHaveBeenCalledWith('other/users/me/liked-videos/summary', {
+      headers: { Authorization: 'Bearer jwt-token' },
+    });
+    expect(summary).toEqual({ videoCount: 2, thumbnail: '10.webp' });
+
+    const listener = jest.fn();
+    const unsubscribe = subscribeLikedVideosChanged(listener);
+    invalidateLikedVideos();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    invalidateLikedVideos();
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

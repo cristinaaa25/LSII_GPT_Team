@@ -245,4 +245,26 @@ describe('SaveToPlaylistDropdown', () => {
     });
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
+
+  it('never lists Liked videos in the save dropdown', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: [
+        {
+          id: 1,
+          name: 'Watch later',
+          watchLater: true,
+          videoCount: 0,
+          containsVideo: false,
+          createdAt: '2026-11-24T10:00:00Z',
+        },
+      ],
+    });
+
+    renderComponent(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByLabelText(/Watch later/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Liked videos/i)).not.toBeInTheDocument();
+    expect(mockedGet.mock.calls.every((call) => !String(call[0]).includes('liked-videos'))).toBe(true);
+  });
 });
