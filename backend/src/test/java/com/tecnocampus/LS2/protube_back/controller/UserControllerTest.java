@@ -124,6 +124,8 @@ class UserControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Favorites\"}"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/users/me/liked-videos")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/users/me/liked-videos/summary")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -202,6 +204,29 @@ class UserControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(2))
                 .andExpect(jsonPath("$.name").value("Favorites"));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void getMyLikedVideosAndSummaryReturn200() throws Exception {
+        var liked = new PlaylistVideoDto(15L, "Liked clip", "alice", 20.0, 8L, "15.webp",
+                Instant.parse("2026-11-26T12:00:00Z"));
+        when(playlistService.getLikedVideos("bob", 0, 12))
+                .thenReturn(new PageDto<>(List.of(liked), 0, 12, 1, 1, true));
+        when(playlistService.getLikedVideosSummary("bob"))
+                .thenReturn(new LikedVideosSummaryDto(1L, "15.webp"));
+
+        mockMvc.perform(get("/api/users/me/liked-videos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(15))
+                .andExpect(jsonPath("$.content[0].title").value("Liked clip"))
+                .andExpect(jsonPath("$.content[0].addedAt").value("2026-11-26T12:00:00Z"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        mockMvc.perform(get("/api/users/me/liked-videos/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.videoCount").value(1))
+                .andExpect(jsonPath("$.thumbnail").value("15.webp"));
     }
 
     @Test
@@ -372,6 +397,10 @@ class UserControllerTest {
         assertThatThrownBy(() -> controller.clearMyHistory(null)).isInstanceOf(BadCredentialsException.class);
         assertThatThrownBy(() -> controller.getMyPlaylists(null, null)).isInstanceOf(BadCredentialsException.class);
         assertThatThrownBy(() -> controller.createMyPlaylist(new PlaylistRequestDto("A"), null))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMyLikedVideos(0, 12, null))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMyLikedVideosSummary(null))
                 .isInstanceOf(BadCredentialsException.class);
     }
 

@@ -3,6 +3,8 @@ package com.tecnocampus.LS2.protube_back.services;
 import com.tecnocampus.LS2.protube_back.domain.Playlist;
 import com.tecnocampus.LS2.protube_back.domain.User;
 import com.tecnocampus.LS2.protube_back.domain.Video;
+import com.tecnocampus.LS2.protube_back.dto.LikedVideosSummaryDto;
+import com.tecnocampus.LS2.protube_back.dto.PageDto;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistDetailDto;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistSummaryDto;
 import com.tecnocampus.LS2.protube_back.dto.PlaylistVideoDto;
@@ -13,12 +15,15 @@ import com.tecnocampus.LS2.protube_back.exception.NotFoundException;
 import com.tecnocampus.LS2.protube_back.repository.PlaylistRepository;
 import com.tecnocampus.LS2.protube_back.repository.PlaylistVideoRepository;
 import com.tecnocampus.LS2.protube_back.repository.UserRepository;
+import com.tecnocampus.LS2.protube_back.repository.VideoLikeRepository;
 import com.tecnocampus.LS2.protube_back.repository.VideoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.BadCredentialsException;
 
 import java.time.Instant;
@@ -50,6 +55,9 @@ class PlaylistServiceTest {
     @Mock
     VideoRepository videoRepository;
 
+    @Mock
+    VideoLikeRepository videoLikeRepository;
+
     PlaylistService playlistService;
 
     private User alice;
@@ -60,7 +68,8 @@ class PlaylistServiceTest {
 
     @BeforeEach
     void setUp() {
-        playlistService = new PlaylistService(playlistRepository, playlistVideoRepository, userRepository, videoRepository);
+        playlistService = new PlaylistService(playlistRepository, playlistVideoRepository, userRepository,
+                videoRepository, videoLikeRepository);
         alice = new User("alice", "alice@example.com", "pass");
         alice.setId(1L);
         bob = new User("bob", "bob@example.com", "pass");
@@ -126,6 +135,8 @@ class PlaylistServiceTest {
                 .isInstanceOf(InvalidRequestException.class);
         assertThatThrownBy(() -> playlistService.createPlaylist("alice", "watch later"))
                 .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> playlistService.createPlaylist("alice", "  liked videos  "))
+                .isInstanceOf(InvalidRequestException.class);
 
         // Duplicates are detected ignoring case
         when(playlistRepository.existsByOwnerIdAndNameKey(1L, "favorites")).thenReturn(true);
@@ -180,6 +191,8 @@ class PlaylistServiceTest {
         assertThatThrownBy(() -> playlistService.deletePlaylist("alice", 100L))
                 .isInstanceOf(InvalidRequestException.class);
 
+        assertThatThrownBy(() -> playlistService.renamePlaylist("alice", 101L, "Liked Videos"))
+                .isInstanceOf(InvalidRequestException.class);
         when(playlistRepository.existsByOwnerIdAndNameKey(1L, "existing")).thenReturn(true);
         assertThatThrownBy(() -> playlistService.renamePlaylist("alice", 101L, "EXISTING"))
                 .isInstanceOf(ConflictException.class);
@@ -245,5 +258,47 @@ class PlaylistServiceTest {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> playlistService.getMyPlaylists("ghost", null))
                 .isInstanceOf(BadCredentialsException.class);
+    }
+
+    @Test
+    void getLikedVideosReturnsPagedDtosAndValidatesPageAndUser() {
+        assertThatThrownBy(() -> playlistService.getLikedVideos("alice", -1, 12))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> playlistService.getLikedVideos("alice", 0, 0))
+                .isInstanceOf(InvalidRequestException.class);
+
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        var dto = new PlaylistVideoDto(10L, "Demo", "alice", 12.0, 5L, "t.webp",
+                Instant.parse("2026-11-25T10:00:00Z"));
+        when(videoLikeRepository.findLikedVideosByUserId(1L, PageRequest.of(0, 12)))
+                .thenReturn(new PageImpl<>(List.of(dto), PageRequest.of(0, 12), 1));
+
+        PageDto<PlaylistVideoDto> page = playlistService.getLikedVideos("alice", 0, 12);
+        assertThat(page.content()).containsExactly(dto);
+        assertThat(page.totalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void getLikedVideosSummaryReturnsCountAndNewestThumbnailOrNull() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+        when(videoLikeRepository.countByUserId(1L)).thenReturn(0L);
+
+        LikedVideosSummaryDto empty = playlistService.getLikedVideosSummary("alice");
+        assertThat(empty.videoCount()).isZero();
+        assertThat(empty.thumbnail()).isNull();
+        verify(videoLikeRepository, never()).findLatestLikedThumbnailsByUserId(any(), any());
+
+        when(videoLikeRepository.countByUserId(1L)).thenReturn(3L);
+        when(videoLikeRepository.findLatestLikedThumbnailsByUserId(1L, PageRequest.of(0, 1)))
+                .thenReturn(Collections.singletonList(null));
+        LikedVideosSummaryDto noThumb = playlistService.getLikedVideosSummary("alice");
+        assertThat(noThumb.videoCount()).isEqualTo(3L);
+        assertThat(noThumb.thumbnail()).isNull();
+
+        when(videoLikeRepository.findLatestLikedThumbnailsByUserId(1L, PageRequest.of(0, 1)))
+                .thenReturn(List.of("10.webp"));
+        LikedVideosSummaryDto withThumb = playlistService.getLikedVideosSummary("alice");
+        assertThat(withThumb.videoCount()).isEqualTo(3L);
+        assertThat(withThumb.thumbnail()).isEqualTo("10.webp");
     }
 }
