@@ -1,3 +1,11 @@
+/**
+ * @file UserControllerTest.java
+ * @description Spring WebMvc slice test suite for {@link UserController}, verifying HTTP status codes,
+ * JSON response payloads, security rules (401 vs 200), validation errors (400/404), multipart avatar
+ * uploads, and direct null-principal handling across profile, analytics, subscription, history,
+ * playlist, and public channel endpoints.
+ */
+
 package com.tecnocampus.LS2.protube_back.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,38 +45,63 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Class UserControllerTest
+ *
+ * Tests {@link UserController} endpoints with mocked service dependencies and application security config.
+ */
 @WebMvcTest(UserController.class)
 @Import({SecurityConfig.class, RestAuthenticationEntryPoint.class})
 @ActiveProfiles("test")
 class UserControllerTest {
 
+    /** MockMvc client for dispatching HTTP requests against the controller slice. */
     @Autowired
     MockMvc mockMvc;
 
+    /** Jackson mapper used to serialize request DTOs into JSON payloads. */
     @Autowired
     ObjectMapper objectMapper;
 
+    /** Mocked user profile service dependency. */
     @MockBean
     UserService userService;
 
+    /** Mocked analytics service dependency. */
     @MockBean
     AnalyticsService analyticsService;
 
+    /** Mocked subscription and feed service dependency. */
     @MockBean
     SubscriptionService subscriptionService;
 
+    /** Mocked watch history service dependency. */
     @MockBean
     HistoryService historyService;
 
+    /** Mocked playlist and liked-videos service dependency. */
     @MockBean
     PlaylistService playlistService;
 
+    /**
+     * Verifies that unauthenticated requests to a public channel profile return HTTP 200
+     * with {@code subscribedByMe} set to {@code false}.
+     */
     @Test
     void getPublicProfileReturns200ForUnauthenticatedUser() throws Exception {
-        var video = new VideoSummaryDto(1L, "My Video", "alice", 12.0, 10L, "thumb.webp");
-        var profile = new UserProfileDto(1L, "alice", "Alice Wonder", "/media/avatars/a.png", "Alice bio", List.of(video), 3, false);
+        VideoSummaryDto sampleVideo = new VideoSummaryDto(1L, "My Video", "alice", 12.0, 10L, "thumb.webp");
+        UserProfileDto profileDto = new UserProfileDto(
+                1L,
+                "alice",
+                "Alice Wonder",
+                "/media/avatars/a.png",
+                "Alice bio",
+                List.of(sampleVideo),
+                3,
+                false
+        );
 
-        when(userService.getPublicProfile("alice", null)).thenReturn(profile);
+        when(userService.getPublicProfile("alice", null)).thenReturn(profileDto);
 
         mockMvc.perform(get("/api/users/alice"))
                 .andExpect(status().isOk())
@@ -81,11 +114,15 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.subscribedByMe").value(false));
     }
 
+    /**
+     * Verifies that authenticated requests to a public channel profile pass the viewer's username
+     * and reflect subscription state.
+     */
     @Test
     @WithMockUser(username = "bob")
     void getPublicProfilePassesTheViewerWhenAuthenticated() throws Exception {
-        var profile = new UserProfileDto(1L, "alice", null, null, null, List.of(), 1, true);
-        when(userService.getPublicProfile("alice", "bob")).thenReturn(profile);
+        UserProfileDto profileDto = new UserProfileDto(1L, "alice", null, null, null, List.of(), 1, true);
+        when(userService.getPublicProfile("alice", "bob")).thenReturn(profileDto);
 
         mockMvc.perform(get("/api/users/alice"))
                 .andExpect(status().isOk())
@@ -93,11 +130,17 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.subscribedByMe").value(true));
     }
 
+    /**
+     * Verifies subscribing and unsubscribing from a channel returns HTTP 200 and updated status DTOs.
+     */
     @Test
     @WithMockUser(username = "bob")
     void subscribeAndUnsubscribeReturnTheNewStatus() throws Exception {
-        when(subscriptionService.subscribe("bob", "alice")).thenReturn(new SubscriptionStatusDto("alice", 1, true));
-        when(subscriptionService.unsubscribe("bob", "alice")).thenReturn(new SubscriptionStatusDto("alice", 0, false));
+        SubscriptionStatusDto subscribedStatus = new SubscriptionStatusDto("alice", 1, true);
+        SubscriptionStatusDto unsubscribedStatus = new SubscriptionStatusDto("alice", 0, false);
+
+        when(subscriptionService.subscribe("bob", "alice")).thenReturn(subscribedStatus);
+        when(subscriptionService.unsubscribe("bob", "alice")).thenReturn(unsubscribedStatus);
 
         mockMvc.perform(put("/api/users/alice/subscription"))
                 .andExpect(status().isOk())
@@ -111,6 +154,10 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.subscribedByMe").value(false));
     }
 
+    /**
+     * Verifies that protected subscription, feed, history, playlist, and liked-videos endpoints
+     * reject unauthenticated requests with HTTP 401.
+     */
     @Test
     void subscriptionEndpointsReturn401WhenUnauthenticated() throws Exception {
         mockMvc.perform(put("/api/users/alice/subscription")).andExpect(status().isUnauthorized());
@@ -128,10 +175,15 @@ class UserControllerTest {
         mockMvc.perform(get("/api/users/me/liked-videos/summary")).andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Verifies that service exceptions during subscription map to HTTP 404 (not found)
+     * and HTTP 400 (self-subscription invalid request).
+     */
     @Test
     @WithMockUser(username = "bob")
     void subscribeMapsServiceErrorsTo404And400() throws Exception {
-        when(subscriptionService.subscribe("bob", "ghost")).thenThrow(new NotFoundException("User not found: ghost"));
+        when(subscriptionService.subscribe("bob", "ghost"))
+                .thenThrow(new NotFoundException("User not found: ghost"));
         when(subscriptionService.subscribe("bob", "bob"))
                 .thenThrow(new InvalidRequestException("You cannot subscribe to your own channel"));
 
@@ -139,14 +191,25 @@ class UserControllerTest {
         mockMvc.perform(put("/api/users/bob/subscription")).andExpect(status().isBadRequest());
     }
 
+    /**
+     * Verifies that {@code /me/subscriptions} and {@code /me/feed} return HTTP 200 and expected JSON fields.
+     */
     @Test
     @WithMockUser(username = "bob")
     void getMySubscriptionsAndFeedReturn200() throws Exception {
-        when(subscriptionService.getSubscriptions("bob")).thenReturn(List.of(
-                new ChannelDto(1L, "alice", "Alice", null, 5, Instant.parse("2026-11-20T10:00:00Z"))));
-        var video = new VideoSummaryDto(7L, "New", "alice", 10.0, 0L, null);
-        when(subscriptionService.getFeed("bob", 1, 5))
-                .thenReturn(new PageDto<>(List.of(video), 1, 5, 6, 2, true));
+        ChannelDto channelDto = new ChannelDto(
+                1L,
+                "alice",
+                "Alice",
+                null,
+                5,
+                Instant.parse("2026-11-20T10:00:00Z")
+        );
+        when(subscriptionService.getSubscriptions("bob")).thenReturn(List.of(channelDto));
+
+        VideoSummaryDto feedVideo = new VideoSummaryDto(7L, "New", "alice", 10.0, 0L, null);
+        PageDto<VideoSummaryDto> feedPage = new PageDto<>(List.of(feedVideo), 1, 5, 6, 2, true);
+        when(subscriptionService.getFeed("bob", 1, 5)).thenReturn(feedPage);
 
         mockMvc.perform(get("/api/users/me/subscriptions"))
                 .andExpect(status().isOk())
@@ -160,13 +223,23 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.last").value(true));
     }
 
+    /**
+     * Verifies listing watch history returns HTTP 200 and clearing history returns HTTP 204.
+     */
     @Test
     @WithMockUser(username = "bob")
     void getAndClearMyHistoryReturn200And204() throws Exception {
-        var item = new HistoryVideoDto(9L, "Watched", "alice", 15.0, 3L, "thumb.webp",
-                Instant.parse("2026-11-24T18:30:00Z"));
-        when(historyService.getHistory("bob", 0, 12))
-                .thenReturn(new PageDto<>(List.of(item), 0, 12, 1, 1, true));
+        HistoryVideoDto historyItem = new HistoryVideoDto(
+                9L,
+                "Watched",
+                "alice",
+                15.0,
+                3L,
+                "thumb.webp",
+                Instant.parse("2026-11-24T18:30:00Z")
+        );
+        PageDto<HistoryVideoDto> historyPage = new PageDto<>(List.of(historyItem), 0, 12, 1, 1, true);
+        when(historyService.getHistory("bob", 0, 12)).thenReturn(historyPage);
 
         mockMvc.perform(get("/api/users/me/history"))
                 .andExpect(status().isOk())
@@ -180,16 +253,32 @@ class UserControllerTest {
         verify(historyService).clearHistory("bob");
     }
 
+    /**
+     * Verifies listing playlists (with optional {@code videoId} filter) returns HTTP 200
+     * and creating a playlist returns HTTP 201.
+     */
     @Test
     @WithMockUser(username = "bob")
     void getAndCreateMyPlaylistsReturn200And201() throws Exception {
-        var watchLater = new PlaylistSummaryDto(1L, "Watch later", true, 2L, true,
-                Instant.parse("2026-11-24T10:00:00Z"));
-        var created = new PlaylistSummaryDto(2L, "Favorites", false, 0L, false,
-                Instant.parse("2026-11-25T10:00:00Z"));
+        PlaylistSummaryDto watchLaterDto = new PlaylistSummaryDto(
+                1L,
+                "Watch later",
+                true,
+                2L,
+                true,
+                Instant.parse("2026-11-24T10:00:00Z")
+        );
+        PlaylistSummaryDto createdDto = new PlaylistSummaryDto(
+                2L,
+                "Favorites",
+                false,
+                0L,
+                false,
+                Instant.parse("2026-11-25T10:00:00Z")
+        );
 
-        when(playlistService.getMyPlaylists("bob", 10L)).thenReturn(List.of(watchLater));
-        when(playlistService.createPlaylist("bob", "Favorites")).thenReturn(created);
+        when(playlistService.getMyPlaylists("bob", 10L)).thenReturn(List.of(watchLaterDto));
+        when(playlistService.createPlaylist("bob", "Favorites")).thenReturn(createdDto);
 
         mockMvc.perform(get("/api/users/me/playlists").param("videoId", "10"))
                 .andExpect(status().isOk())
@@ -198,23 +287,35 @@ class UserControllerTest {
                 .andExpect(jsonPath("$[0].watchLater").value(true))
                 .andExpect(jsonPath("$[0].containsVideo").value(true));
 
+        PlaylistRequestDto createRequest = new PlaylistRequestDto("Favorites");
         mockMvc.perform(post("/api/users/me/playlists")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new PlaylistRequestDto("Favorites"))))
+                        .content(objectMapper.writeValueAsString(createRequest)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(2))
                 .andExpect(jsonPath("$.name").value("Favorites"));
     }
 
+    /**
+     * Verifies liked-videos pagination and summary endpoints return HTTP 200 with expected fields.
+     */
     @Test
     @WithMockUser(username = "bob")
     void getMyLikedVideosAndSummaryReturn200() throws Exception {
-        var liked = new PlaylistVideoDto(15L, "Liked clip", "alice", 20.0, 8L, "15.webp",
-                Instant.parse("2026-11-26T12:00:00Z"));
-        when(playlistService.getLikedVideos("bob", 0, 12))
-                .thenReturn(new PageDto<>(List.of(liked), 0, 12, 1, 1, true));
-        when(playlistService.getLikedVideosSummary("bob"))
-                .thenReturn(new LikedVideosSummaryDto(1L, "15.webp"));
+        PlaylistVideoDto likedVideo = new PlaylistVideoDto(
+                15L,
+                "Liked clip",
+                "alice",
+                20.0,
+                8L,
+                "15.webp",
+                Instant.parse("2026-11-26T12:00:00Z")
+        );
+        PageDto<PlaylistVideoDto> likedPage = new PageDto<>(List.of(likedVideo), 0, 12, 1, 1, true);
+        LikedVideosSummaryDto summaryDto = new LikedVideosSummaryDto(1L, "15.webp");
+
+        when(playlistService.getLikedVideos("bob", 0, 12)).thenReturn(likedPage);
+        when(playlistService.getLikedVideosSummary("bob")).thenReturn(summaryDto);
 
         mockMvc.perform(get("/api/users/me/liked-videos"))
                 .andExpect(status().isOk())
@@ -229,18 +330,32 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.thumbnail").value("15.webp"));
     }
 
+    /**
+     * Verifies that requesting a non-existent public user profile returns HTTP 404.
+     */
     @Test
     void getPublicProfileReturns404WhenNotFound() throws Exception {
-        when(userService.getPublicProfile("unknown", null)).thenThrow(new NotFoundException("User not found: unknown"));
+        when(userService.getPublicProfile("unknown", null))
+                .thenThrow(new NotFoundException("User not found: unknown"));
 
         mockMvc.perform(get("/api/users/unknown"))
                 .andExpect(status().isNotFound());
     }
 
+    /**
+     * Verifies that {@code /api/users/me} returns HTTP 200 and profile fields when authenticated.
+     */
     @Test
     @WithMockUser(username = "alice")
     void getMeReturns200WhenAuthenticated() throws Exception {
-        var userDto = new UserDto(1L, "alice", "alice@example.com", "Alice Wonder", "/media/avatars/a.png", "Bio");
+        UserDto userDto = new UserDto(
+                1L,
+                "alice",
+                "alice@example.com",
+                "Alice Wonder",
+                "/media/avatars/a.png",
+                "Bio"
+        );
         when(userService.getOwnProfile("alice")).thenReturn(userDto);
 
         mockMvc.perform(get("/api/users/me"))
@@ -250,17 +365,24 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.displayName").value("Alice Wonder"));
     }
 
+    /**
+     * Verifies that {@code /api/users/me} returns HTTP 401 when unauthenticated.
+     */
     @Test
     void getMeReturns401WhenUnauthenticated() throws Exception {
         mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Verifies that {@code /api/users/me/analytics} returns HTTP 200 with totals, video metrics,
+     * and daily view breakdowns when authenticated.
+     */
     @Test
     @WithMockUser(username = "alice")
     void getMyAnalyticsReturns200WhenAuthenticated() throws Exception {
-        var totals = new AnalyticsTotalsDto(2, 100, 15, 8);
-        var video = new VideoAnalyticsDto(
+        AnalyticsTotalsDto totals = new AnalyticsTotalsDto(2, 100, 15, 8);
+        VideoAnalyticsDto videoAnalytics = new VideoAnalyticsDto(
                 10L,
                 "Demo Video",
                 "/media/thumb.webp",
@@ -270,8 +392,8 @@ class UserControllerTest {
                 15,
                 8
         );
-        var dailyViews = List.of(new DailyViewsDto("2026-11-04", 5, 3, 2));
-        var analyticsDto = new UserAnalyticsDto(totals, List.of(video), dailyViews);
+        DailyViewsDto dailyViews = new DailyViewsDto("2026-11-04", 5, 3, 2);
+        UserAnalyticsDto analyticsDto = new UserAnalyticsDto(totals, List.of(videoAnalytics), List.of(dailyViews));
 
         when(analyticsService.getUserAnalytics("alice")).thenReturn(analyticsDto);
 
@@ -293,19 +415,33 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.viewsPerDay[0].anonymousViews").value(2));
     }
 
+    /**
+     * Verifies that {@code /api/users/me/analytics} returns HTTP 401 when unauthenticated.
+     */
     @Test
     void getMyAnalyticsReturns401WhenUnauthenticated() throws Exception {
         mockMvc.perform(get("/api/users/me/analytics"))
                 .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Verifies that updating profile fields via {@code PUT /api/users/me} returns HTTP 200
+     * when the payload is valid.
+     */
     @Test
     @WithMockUser(username = "alice")
     void updateMeReturns200WhenValid() throws Exception {
-        var request = new UpdateProfileRequestDto("New Alice", "Updated bio");
-        var updated = new UserDto(1L, "alice", "alice@example.com", "New Alice", "/media/avatars/a.png", "Updated bio");
+        UpdateProfileRequestDto request = new UpdateProfileRequestDto("New Alice", "Updated bio");
+        UserDto updatedDto = new UserDto(
+                1L,
+                "alice",
+                "alice@example.com",
+                "New Alice",
+                "/media/avatars/a.png",
+                "Updated bio"
+        );
 
-        when(userService.updateOwnProfile(eq("alice"), any(UpdateProfileRequestDto.class))).thenReturn(updated);
+        when(userService.updateOwnProfile(eq("alice"), any(UpdateProfileRequestDto.class))).thenReturn(updatedDto);
 
         mockMvc.perform(put("/api/users/me")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -315,9 +451,12 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.description").value("Updated bio"));
     }
 
+    /**
+     * Verifies that {@code PUT /api/users/me} returns HTTP 401 when unauthenticated.
+     */
     @Test
     void updateMeReturns401WhenUnauthenticated() throws Exception {
-        var request = new UpdateProfileRequestDto("New Alice", "Updated bio");
+        UpdateProfileRequestDto request = new UpdateProfileRequestDto("New Alice", "Updated bio");
 
         mockMvc.perform(put("/api/users/me")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -325,11 +464,15 @@ class UserControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Verifies that {@code PUT /api/users/me} returns HTTP 400 when {@code displayName}
+     * exceeds maximum length validation constraints.
+     */
     @Test
     @WithMockUser(username = "alice")
     void updateMeReturns400WhenDisplayNameTooLong() throws Exception {
         String longName = "a".repeat(101);
-        var request = new UpdateProfileRequestDto(longName, "Bio");
+        UpdateProfileRequestDto request = new UpdateProfileRequestDto(longName, "Bio");
 
         mockMvc.perform(put("/api/users/me")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -337,27 +480,53 @@ class UserControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    /**
+     * Verifies that uploading a valid avatar file returns HTTP 200 and the updated avatar URL.
+     */
     @Test
     @WithMockUser(username = "alice")
     void uploadAvatarReturns200WhenValid() throws Exception {
-        MockMultipartFile avatar = new MockMultipartFile("avatar", "profile.png", "image/png", "fake-png-content".getBytes());
-        var updated = new UserDto(1L, "alice", "alice@example.com", "Alice", "/media/avatars/uuid.png", "Bio");
+        MockMultipartFile avatarFile = new MockMultipartFile(
+                "avatar",
+                "profile.png",
+                "image/png",
+                "fake-png-content".getBytes()
+        );
+        UserDto updatedDto = new UserDto(
+                1L,
+                "alice",
+                "alice@example.com",
+                "Alice",
+                "/media/avatars/uuid.png",
+                "Bio"
+        );
 
-        when(userService.updateAvatar(eq("alice"), any())).thenReturn(updated);
+        when(userService.updateAvatar(eq("alice"), any())).thenReturn(updatedDto);
 
-        mockMvc.perform(multipart("/api/users/me/avatar").file(avatar))
+        mockMvc.perform(multipart("/api/users/me/avatar").file(avatarFile))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.avatarUrl").value("/media/avatars/uuid.png"));
     }
 
+    /**
+     * Verifies that avatar upload returns HTTP 401 when unauthenticated.
+     */
     @Test
     void uploadAvatarReturns401WhenUnauthenticated() throws Exception {
-        MockMultipartFile avatar = new MockMultipartFile("avatar", "profile.png", "image/png", "fake-png-content".getBytes());
+        MockMultipartFile avatarFile = new MockMultipartFile(
+                "avatar",
+                "profile.png",
+                "image/png",
+                "fake-png-content".getBytes()
+        );
 
-        mockMvc.perform(multipart("/api/users/me/avatar").file(avatar))
+        mockMvc.perform(multipart("/api/users/me/avatar").file(avatarFile))
                 .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Verifies that avatar upload returns HTTP 400 when the service rejects an invalid image format.
+     */
     @Test
     @WithMockUser(username = "alice")
     void uploadAvatarReturns400WhenInvalid() throws Exception {
@@ -369,10 +538,20 @@ class UserControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    /**
+     * Verifies that invoking controller methods directly with a {@code null} {@link java.security.Principal}
+     * throws {@link BadCredentialsException}.
+     */
     @Test
     void directControllerCallsThrowBadCredentialsWhenPrincipalNull() {
-        UserController controller = new UserController(userService, analyticsService, subscriptionService,
-                historyService, playlistService);
+        UserController controller = new UserController(
+                userService,
+                analyticsService,
+                subscriptionService,
+                historyService,
+                playlistService
+        );
+
         assertThatThrownBy(() -> controller.getMe(null))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Authentication required");
@@ -389,13 +568,20 @@ class UserControllerTest {
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Authentication required");
 
-        assertThatThrownBy(() -> controller.subscribe("alice", null)).isInstanceOf(BadCredentialsException.class);
-        assertThatThrownBy(() -> controller.unsubscribe("alice", null)).isInstanceOf(BadCredentialsException.class);
-        assertThatThrownBy(() -> controller.getMySubscriptions(null)).isInstanceOf(BadCredentialsException.class);
-        assertThatThrownBy(() -> controller.getMyFeed(0, 12, null)).isInstanceOf(BadCredentialsException.class);
-        assertThatThrownBy(() -> controller.getMyHistory(0, 12, null)).isInstanceOf(BadCredentialsException.class);
-        assertThatThrownBy(() -> controller.clearMyHistory(null)).isInstanceOf(BadCredentialsException.class);
-        assertThatThrownBy(() -> controller.getMyPlaylists(null, null)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.subscribe("alice", null))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.unsubscribe("alice", null))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMySubscriptions(null))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMyFeed(0, 12, null))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMyHistory(0, 12, null))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.clearMyHistory(null))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> controller.getMyPlaylists(null, null))
+                .isInstanceOf(BadCredentialsException.class);
         assertThatThrownBy(() -> controller.createMyPlaylist(new PlaylistRequestDto("A"), null))
                 .isInstanceOf(BadCredentialsException.class);
         assertThatThrownBy(() -> controller.getMyLikedVideos(0, 12, null))
@@ -404,15 +590,19 @@ class UserControllerTest {
                 .isInstanceOf(BadCredentialsException.class);
     }
 
+    /**
+     * Verifies that a multipart part named {@code file} instead of {@code avatar} is not bound
+     * to the {@code avatar} parameter and reaches the service as {@code null}.
+     */
     @Test
     @WithMockUser(username = "alice")
     void uploadAvatarIgnoresPartNamedFile() throws Exception {
         // Only the multipart part "avatar" is accepted: a "file" part reaches the service as a missing avatar
-        MockMultipartFile file = new MockMultipartFile("file", "test.png", "image/png", new byte[]{1});
+        MockMultipartFile filePart = new MockMultipartFile("file", "test.png", "image/png", new byte[]{1});
         when(userService.updateAvatar(eq("alice"), isNull()))
                 .thenThrow(new InvalidRequestException("Avatar file is required and must not be empty"));
 
-        mockMvc.perform(multipart("/api/users/me/avatar").file(file))
+        mockMvc.perform(multipart("/api/users/me/avatar").file(filePart))
                 .andExpect(status().isBadRequest());
 
         verify(userService).updateAvatar(eq("alice"), isNull());
