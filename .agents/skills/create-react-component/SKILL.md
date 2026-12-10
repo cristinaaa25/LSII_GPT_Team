@@ -10,9 +10,14 @@ description: Create a React + TypeScript component (and its data hook if it call
 3. If the component needs backend data, create a hook `src/hooks/useXxx.ts`:
    * URL built with `getEnv().API_BASE_URL`.
    * Returns `{ data, loading, error }` with typed data.
-4. Create `src/components/<Name>.tsx`: function component, `interface Props`, Bootstrap classes, explicit
-   loading / error / empty states.
-5. Create `src/components/__tests__/<Name>.test.tsx`:
+4. Create the file under the matching feature folder:
+   * Route-level page: `src/pages/<feature>/<Name>.tsx` (`auth`, `videos`, `playlists`, `subscriptions`, `profile`,
+     or `analytics`).
+   * Reusable or feature sub-component: `src/components/<feature>/<Name>.tsx` (`auth`, `videos`, `playlists`,
+     `subscriptions`, `analytics`, `layout`, or `ui`).
+   Use a function component, `interface Props`, Bootstrap classes, and explicit loading / error / empty states.
+5. Create the colocated test at `src/pages/<feature>/__tests__/<Name>.test.tsx` (for pages) or
+   `src/components/<feature>/__tests__/<Name>.test.tsx` (for components):
    * Mock axios (`jest.mock('axios')`) or `fetchMock`; never hit the real API.
    * Query by role/text; cover success, loading, error and empty states and user interactions.
 6. From `frontend/`, run `npm run lint-fix`, then `npm run test` and `npm run build` until green

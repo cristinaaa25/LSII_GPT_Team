@@ -4,8 +4,13 @@ Applies to everything under `frontend/`. The root `AGENTS.md` also applies.
 
 ## Structure
 
-- `src/components/` — React function components, one per file, `PascalCase.tsx`.
-- `src/components/__tests__/` — tests, `<Component>.test.tsx`.
+- `src/pages/<feature>/` — route-level React pages grouped by feature (`auth`, `videos`, `playlists`,
+  `subscriptions`, `profile`, `analytics`), plus `src/pages/NotFoundPage.tsx`, one per file, `PascalCase.tsx`.
+- `src/pages/<feature>/__tests__/` (and `src/pages/__tests__/`) — colocated page tests, `<Page>.test.tsx`.
+- `src/components/<feature>/` — reusable and feature sub-components grouped by feature (`auth`, `videos`,
+  `playlists`, `subscriptions`, `analytics`, `layout`, `ui`), one per file, `PascalCase.tsx`.
+- `src/components/<feature>/__tests__/` — colocated component tests, `<Component>.test.tsx`.
+- `src/__tests__/App.test.tsx` — top-level routing tests for `src/App.tsx`.
 - `src/hooks/` — data hooks `useXxx.ts` (move new ones here; `src/useAllVideos.ts` is legacy).
 - `src/utils/Env.ts` — the only place that reads `import.meta.env`. Use `getEnv().API_BASE_URL` / `MEDIA_BASE_URL`.
 - `TestLink*`, `VideoGrid` and `examples.ts` are template samples: do not build features on them.
