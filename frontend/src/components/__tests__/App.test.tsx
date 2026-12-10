@@ -58,7 +58,7 @@ describe('App routing', () => {
     expect(homeLink).toHaveAttribute('href', '/');
   });
 
-  it('navigates back to home when clicking the Back to home link on NotFoundPage', () => {
+  it('navigates back to home when clicking the Back to home link on NotFoundPage', async () => {
     render(
       <MemoryRouter initialEntries={['/unknown-page']}>
         <App router="none" />
@@ -72,10 +72,12 @@ describe('App routing', () => {
 
     // After clicking the link, it navigates to catalog (home)
     expect(screen.queryByRole('heading', { level: 2, name: 'Page Not Found' })).not.toBeInTheDocument();
+    expect(await screen.findByText('No videos available yet.')).toBeInTheDocument();
   });
 
-  it('renders default browser router when router prop is browser or omitted', () => {
+  it('renders default browser router when router prop is browser or omitted', async () => {
     const { container } = render(<App />);
     expect(container.querySelector('.App')).toBeInTheDocument();
+    expect(await screen.findByText('No videos available yet.')).toBeInTheDocument();
   });
 });

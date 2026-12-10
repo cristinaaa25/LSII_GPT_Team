@@ -75,4 +75,44 @@ describe('authService', () => {
       headers: { Authorization: 'Bearer passed-token' },
     });
   });
+
+  it('sends empty headers on logout and getMe when no token is available, and falls back to stored token in getMe', async () => {
+    const user = { id: 1, username: 'alice', email: 'alice@example.com' };
+    mockedAxios.post.mockResolvedValueOnce({});
+    await authService.logout();
+    expect(mockedAxios.post).toHaveBeenCalledWith('other/auth/logout', {}, { headers: {} });
+
+    mockedAxios.get.mockResolvedValueOnce({ data: user });
+    await authService.getMe();
+    expect(mockedAxios.get).toHaveBeenCalledWith('other/auth/me', { headers: {} });
+
+    authService.setToken('fallback-token');
+    mockedAxios.get.mockResolvedValueOnce({ data: user });
+    await authService.getMe();
+    expect(mockedAxios.get).toHaveBeenLastCalledWith('other/auth/me', {
+      headers: { Authorization: 'Bearer fallback-token' },
+    });
+  });
+
+  it('handles localStorage failures gracefully when reading, setting, or removing token', () => {
+    const getSpy = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const setSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const removeSpy = jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+    try {
+      expect(authService.getToken()).toBeNull();
+      expect(() => authService.setToken('tok')).not.toThrow();
+      expect(() => authService.removeToken()).not.toThrow();
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
+  });
 });

@@ -98,7 +98,7 @@ test.describe('Subscriptions', () => {
 
     // 4. The subscriptions page lists the channel and its video
     await page.getByRole('button', { name: 'User menu' }).click();
-    await page.getByRole('link', { name: 'Subscriptions' }).click();
+    await page.locator('header').getByRole('link', { name: 'Subscriptions', exact: true }).click();
     await expect(page).toHaveURL('/subscriptions');
     const channels = page.getByRole('region', { name: 'Subscribed channels' });
     await expect(channels.getByRole('link', { name: new RegExp(channel.username) })).toBeVisible();

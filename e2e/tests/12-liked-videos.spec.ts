@@ -31,10 +31,10 @@ test.describe('Liked videos playlist', () => {
 
     // Open Playlists -> Liked videos card is shown and links to /playlists/liked
     await page.getByRole('button', { name: 'User menu' }).click();
-    await page.getByRole('link', { name: 'Playlists' }).click();
+    await page.locator('header').getByRole('link', { name: 'Playlists', exact: true }).click();
     await expect(page).toHaveURL('/playlists');
 
-    const likedCardLink = page.getByRole('link', { name: 'Liked videos' });
+    const likedCardLink = page.getByRole('link', { name: 'Liked videos', exact: true });
     await expect(likedCardLink).toBeVisible();
     await likedCardLink.click();
     await expect(page).toHaveURL('/playlists/liked');

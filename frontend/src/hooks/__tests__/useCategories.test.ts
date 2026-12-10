@@ -79,4 +79,28 @@ describe('useCategories', () => {
     expect(result.current.categories).toHaveLength(2);
     expect(mockedVideoService.getCategories).toHaveBeenCalledTimes(2);
   });
+
+  it('skips fetching when disabled and ignores manual refresh', async () => {
+    const { result } = renderHook(() => useCategories(false));
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.categories).toEqual([]);
+    expect(mockedVideoService.getCategories).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(mockedVideoService.getCategories).not.toHaveBeenCalled();
+  });
+
+  it('falls back to an empty list when getCategories returns a non-array payload', async () => {
+    mockedVideoService.getCategories.mockResolvedValueOnce(null as unknown as never[]);
+
+    const { result } = renderHook(() => useCategories());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.categories).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
 });

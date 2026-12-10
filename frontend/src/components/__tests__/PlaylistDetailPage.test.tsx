@@ -123,4 +123,116 @@ describe('PlaylistDetailPage', () => {
     });
     await waitFor(() => expect(renamePlaylist).toHaveBeenCalledWith('Algorithms'));
   });
+
+  it('renders Watch later badge, empty state, and hides Rename button', () => {
+    mockedUsePlaylistDetail.mockReturnValue({
+      playlist: {
+        id: 1,
+        name: 'Watch later',
+        watchLater: true,
+        createdAt: '2026-11-24T10:00:00Z',
+        videos: [],
+      },
+      loading: false,
+      error: null,
+      notFound: false,
+      forbidden: false,
+      removeVideo: jest.fn(),
+      renamePlaylist: jest.fn(),
+      refresh: jest.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Watch later' })).toBeInTheDocument();
+    expect(screen.getByText('Default')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
+    expect(screen.getByText('This playlist has no videos yet.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse videos' })).toBeInTheDocument();
+  });
+
+  it('validates blank rename, supports cancel, and shows errors when rename or remove fails', async () => {
+    const removeVideo = jest.fn().mockRejectedValueOnce(new Error('Delete failed'));
+    const renamePlaylist = jest.fn().mockRejectedValueOnce(new Error('Rename failed'));
+
+    mockedUsePlaylistDetail.mockReturnValue({
+      playlist: {
+        id: 5,
+        name: 'Study',
+        watchLater: false,
+        createdAt: '2026-11-24T10:00:00Z',
+        videos: [
+          {
+            id: 10,
+            title: 'Lecture 1',
+            author: 'prof',
+            duration: 120,
+            views: 40,
+            thumbnail: '10.webp',
+            addedAt: '2026-11-25T09:00:00Z',
+          },
+        ],
+      },
+      loading: false,
+      error: null,
+      notFound: false,
+      forbidden: false,
+      removeVideo,
+      renamePlaylist,
+      refresh: jest.fn(),
+    });
+
+    renderPage();
+
+    // Blank rename shows validation message
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.change(screen.getByLabelText('Playlist name'), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Playlist name is required');
+    expect(renamePlaylist).not.toHaveBeenCalled();
+
+    // Server error during rename is displayed
+    fireEvent.change(screen.getByLabelText('Playlist name'), { target: { value: 'New Name' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to rename playlist');
+
+    // Cancel exits rename mode
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('Playlist name')).not.toBeInTheDocument();
+
+    // Remove failure shows error alert
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Lecture 1 from playlist' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to remove video from playlist');
+  });
+
+  it('renders load error state and retries on Try again', () => {
+    const refresh = jest.fn();
+    mockedUsePlaylistDetail.mockReturnValue({
+      playlist: {
+        id: 5,
+        name: 'Study',
+        watchLater: false,
+        createdAt: '2026-11-24T10:00:00Z',
+        videos: [],
+      },
+      loading: false,
+      error: 'Failed to load playlist',
+      notFound: false,
+      forbidden: false,
+      removeVideo: jest.fn(),
+      renamePlaylist: jest.fn(),
+      refresh,
+    });
+
+    renderPage();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Error Loading Playlist');
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load playlist');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
 });
