@@ -51,6 +51,35 @@ test.describe('Authentication (US-01, US-02)', () => {
 
     await expect(page.getByRole('alert')).toBeVisible();
   });
+
+  test('rate limits repeated failed login attempts for an account', async ({ page }) => {
+    // Use a dedicated throwaway user so 5 failed attempts only lock this account (well below the 50/IP window)
+    const user = createUniqueUserData('ratelimit');
+    await registerUser(page, user);
+    await logoutUser(page);
+
+    await page.goto('/login');
+    await page.getByLabel('Email or Username').fill(user.email);
+    await page.getByLabel('Password').fill('WrongPassword123!');
+
+    const submitButton = page.getByRole('button', { name: 'Log In' });
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const failedResponse = page.waitForResponse(
+        (res) => res.url().includes('/api/auth/login') && res.request().method() === 'POST'
+      );
+      await submitButton.click();
+      expect((await failedResponse).status()).toBe(401);
+    }
+
+    const blockedResponse = page.waitForResponse(
+      (res) => res.url().includes('/api/auth/login') && res.request().method() === 'POST'
+    );
+    await submitButton.click();
+    expect((await blockedResponse).status()).toBe(429);
+
+    await expect(page.getByRole('alert')).toContainText(/Too many failed login attempts/i);
+    await expect(submitButton).toBeDisabled();
+  });
 });
 
 // Google is never contacted: we only check our own pages and the redirect our backend answers with

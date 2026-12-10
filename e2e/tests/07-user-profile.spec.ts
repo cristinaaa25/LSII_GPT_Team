@@ -9,7 +9,7 @@ test.describe('User Profile (US-03)', () => {
 
     // 1. Navigate to Profile page via user menu
     await page.getByRole('button', { name: 'User menu' }).click();
-    await page.getByRole('link', { name: 'Profile', exact: true }).click();
+    await page.locator('header').getByRole('link', { name: 'Profile', exact: true }).click();
 
     await expect(page).toHaveURL('/profile');
     await expect(page.getByRole('heading', { name: 'Your Profile' })).toBeVisible();

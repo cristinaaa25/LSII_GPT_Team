@@ -156,4 +156,102 @@ describe('useLikedVideos hook test suite', () => {
     await waitFor(() => expect(result.current.videos.map((item) => item.id)).toEqual([5]));
     expect(result.current.error).toBeNull();
   });
+
+  it('guards against concurrent loadMore calls and exposes loadMoreError on failure', async () => {
+    let resolveSecondPage!: (value: {
+      content: PlaylistVideo[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+      last: boolean;
+    }) => void;
+
+    mockedPlaylistService.getLikedVideos
+      .mockResolvedValueOnce({
+        content: [makeVideo(1)],
+        page: 0,
+        size: LIKED_VIDEOS_PAGE_SIZE,
+        totalElements: 2,
+        totalPages: 2,
+        last: false,
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecondPage = resolve;
+          })
+      )
+      .mockRejectedValueOnce(new Error('Pagination failed'));
+
+    const { result } = renderHook(() => useLikedVideos());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // Fire two concurrent loadMore calls: only one backend request should be sent
+    let firstLoad!: Promise<void>;
+    act(() => {
+      firstLoad = result.current.loadMore();
+      void result.current.loadMore();
+    });
+    expect(mockedPlaylistService.getLikedVideos).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveSecondPage({
+        content: [makeVideo(2)],
+        page: 1,
+        size: LIKED_VIDEOS_PAGE_SIZE,
+        totalElements: 3,
+        totalPages: 3,
+        last: false,
+      });
+      await firstLoad;
+    });
+    expect(result.current.videos.map((item) => item.id)).toEqual([1, 2]);
+
+    // Subsequent loadMore failure populates loadMoreError
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    expect(result.current.loadMoreError).toBe('Failed to load more liked videos');
+  });
+
+  it('ignores removeVideo for unknown ids or ids already being removed', async () => {
+    let resolveUnlike!: () => void;
+    mockedPlaylistService.getLikedVideos.mockResolvedValueOnce({
+      content: [makeVideo(10)],
+      page: 0,
+      size: LIKED_VIDEOS_PAGE_SIZE,
+      totalElements: 1,
+      totalPages: 1,
+      last: true,
+    });
+    mockedVideoService.unlikeVideo.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveUnlike = () => resolve({ videoId: 10, likeCount: 0, likedByMe: false });
+        })
+    );
+
+    const { result } = renderHook(() => useLikedVideos());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // Unknown id is ignored
+    await act(async () => {
+      await result.current.removeVideo(999);
+    });
+    expect(mockedVideoService.unlikeVideo).not.toHaveBeenCalled();
+
+    // Concurrent removals for the same id trigger only one unlike request
+    let pendingRemove!: Promise<void>;
+    act(() => {
+      pendingRemove = result.current.removeVideo(10);
+      void result.current.removeVideo(10);
+    });
+    expect(mockedVideoService.unlikeVideo).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveUnlike();
+      await pendingRemove;
+    });
+  });
 });

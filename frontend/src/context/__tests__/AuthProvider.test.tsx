@@ -196,4 +196,42 @@ describe('AuthProvider', () => {
     expect(mockedAuthService.setToken).not.toHaveBeenCalled();
     expect(result.current.isAuthenticated).toBe(false);
   });
+
+  it('does not update state if unmounted while verifying a stored token (resolve or reject)', async () => {
+    let resolveUser!: (user: typeof dummyUser) => void;
+    mockedAuthService.getToken.mockReturnValue('pending-jwt');
+    mockedAuthService.getMe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveUser = resolve;
+        })
+    );
+
+    const first = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    });
+    first.unmount();
+    await act(async () => {
+      resolveUser(dummyUser);
+    });
+
+    let rejectUser!: (reason: Error) => void;
+    mockedAuthService.getToken.mockReturnValue('pending-bad-jwt');
+    mockedAuthService.getMe.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectUser = reject;
+        })
+    );
+
+    const second = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider>,
+    });
+    second.unmount();
+    await act(async () => {
+      rejectUser(new Error('Expired'));
+    });
+
+    expect(mockedAuthService.removeToken).toHaveBeenCalled();
+  });
 });

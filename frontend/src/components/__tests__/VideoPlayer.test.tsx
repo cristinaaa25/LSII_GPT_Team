@@ -161,7 +161,9 @@ describe('VideoPlayer', () => {
     fireEvent.keyDown(player, { key: 'ArrowLeft' });
     expect(video.currentTime).toBe(15);
 
-    video.volume = 0.5;
+    act(() => {
+      video.volume = 0.5;
+    });
     fireEvent.keyDown(player, { key: 'ArrowUp' });
     expect(video.volume).toBeCloseTo(0.6);
     fireEvent.keyDown(player, { key: 'ArrowDown' });
