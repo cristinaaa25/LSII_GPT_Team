@@ -52,6 +52,7 @@
       "playlistNameRequired": "El nom de la llista és obligatori.",
       "playlistNameTooLong": "El nom de la llista no pot superar els {{max}} caràcters.",
       "playlistNameReserved": "El nom \"Watch later\" està reservat.",
+      "likedPlaylistNameReserved": "El nom \"Liked videos\" està reservat.",
       "tagBlank": "Les etiquetes no poden estar buides.",
       "categoryBlank": "Les categories no poden estar buides."
     },
@@ -63,6 +64,9 @@
       "clearHistory": "No s'ha pogut esborrar l'historial",
       "playlist": "No s'ha pogut carregar la llista",
       "playlists": "No s'han pogut carregar les llistes",
+      "likedVideos": "No s'han pogut carregar els vídeos que t'agraden",
+      "moreLikedVideos": "No s'han pogut carregar més vídeos que t'agraden",
+      "unlikeVideo": "No s'ha pogut treure el vídeo de Vídeos que m'agraden",
       "profile": "No s'ha pogut carregar el perfil",
       "moreVideos": "No s'han pogut carregar més vídeos",
       "relatedVideos": "No s'han pogut carregar els vídeos relacionats",
@@ -86,6 +90,7 @@
     "subscriptions": "Subscripcions",
     "history": "Historial",
     "playlists": "Llistes",
+    "likedVideos": "Vídeos que m'agraden",
     "analytics": "Estadístiques",
     "publicProfile": "Perfil públic",
     "logout": "Tanca la sessió",
@@ -343,6 +348,8 @@
   "playlists": {
     "title": "Llistes",
     "watchLater": "Per veure més tard",
+    "likedVideos": "Vídeos que m'agraden",
+    "system": "Sistema",
     "loading": "Carregant les llistes",
     "loadErrorTitle": "Error en carregar les llistes",
     "tryAgain": "Torna-ho a provar",
@@ -393,6 +400,18 @@
     "removeLabel": "Treu {{title}} de la llista",
     "removing": "Traient...",
     "remove": "Treu"
+  },
+  "likedVideos": {
+    "title": "Vídeos que m'agraden",
+    "loading": "Carregant els vídeos que t'agraden",
+    "loadErrorTitle": "Error en carregar els vídeos que t'agraden",
+    "empty": "Els vídeos que t'agradin apareixeran aquí",
+    "videos": "Vídeos que m'agraden",
+    "liked": "T'ha agradat {{ago}}",
+    "remove": "Treu de Vídeos que m'agraden",
+    "removeLabel": "Treu de Vídeos que m'agraden: {{title}}",
+    "removing": "Traient...",
+    "playAll": "Reprodueix-ho tot"
   },
   "savePlaylist": {
     "save": "Desa",

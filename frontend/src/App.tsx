@@ -16,6 +16,7 @@ import AnalyticsPage from './components/AnalyticsPage';
 import SubscriptionsPage from './components/SubscriptionsPage';
 import HistoryPage from './components/HistoryPage';
 import PlaylistsPage from './components/PlaylistsPage';
+import LikedVideosPage from './components/LikedVideosPage';
 import PlaylistDetailPage from './components/PlaylistDetailPage';
 import AuthCallbackPage from './components/AuthCallbackPage';
 import NotFoundPage from './components/NotFoundPage';
@@ -91,6 +92,14 @@ export const AppContent: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <PlaylistsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/playlists/liked"
+              element={
+                <ProtectedRoute>
+                  <LikedVideosPage />
                 </ProtectedRoute>
               }
             />

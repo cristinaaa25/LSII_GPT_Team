@@ -35,6 +35,7 @@ describe('PlaylistsPage', () => {
     const refresh = jest.fn().mockResolvedValue(undefined);
     mockedUsePlaylists.mockReturnValue({
       playlists: [],
+      likedSummary: null,
       loading: true,
       error: null,
       createPlaylist: jest.fn(),
@@ -52,6 +53,7 @@ describe('PlaylistsPage', () => {
 
     mockedUsePlaylists.mockReturnValue({
       playlists: [],
+      likedSummary: null,
       loading: false,
       error: 'Server unavailable',
       createPlaylist: jest.fn(),
@@ -72,6 +74,7 @@ describe('PlaylistsPage', () => {
   it('shows an illustrated empty state and a joined create form when there are no playlists', () => {
     mockedUsePlaylists.mockReturnValue({
       playlists: [],
+      likedSummary: null,
       loading: false,
       error: null,
       createPlaylist: jest.fn(),
@@ -99,6 +102,7 @@ describe('PlaylistsPage', () => {
 
     mockedUsePlaylists.mockReturnValue({
       playlists: basePlaylists,
+      likedSummary: { videoCount: 4, thumbnail: '4.webp' },
       loading: false,
       error: null,
       createPlaylist,
@@ -113,7 +117,19 @@ describe('PlaylistsPage', () => {
       </MemoryRouter>
     );
 
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('Watch later');
+    expect(items[1]).toHaveTextContent('Liked videos');
+    expect(items[1]).toHaveTextContent('System');
+    expect(items[1]).toHaveTextContent('4 videos');
+    expect(items[1].querySelector('svg[data-icon="thumbs-up"]')).toBeInTheDocument();
+    expect(items[1].querySelector('svg[data-icon="lock"]')).toBeInTheDocument();
+    expect(items[1].querySelector('img')).toHaveAttribute('src', 'development/4.webp');
+    expect(items[2]).toHaveTextContent('Music');
+
     expect(screen.getByRole('link', { name: 'Watch later' })).toHaveAttribute('href', '/playlists/1');
+    expect(screen.getByRole('link', { name: 'Liked videos' })).toHaveAttribute('href', '/playlists/liked');
     expect(screen.getByRole('link', { name: 'Music' })).toHaveAttribute('href', '/playlists/2');
     // Only the custom list has Rename / Delete buttons (1 each)
     expect(screen.getAllByRole('button', { name: 'Rename' })).toHaveLength(1);

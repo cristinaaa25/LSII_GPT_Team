@@ -55,6 +55,7 @@ const KNOWN_DETAILS: KnownDetail[] = [
   { pattern: /Playlist name is required/i, key: 'errors.field.playlistNameRequired' },
   { pattern: /Playlist name must be at most (\d+)/i, key: 'errors.field.playlistNameTooLong', params: max },
   { pattern: /"Watch later" is a reserved playlist name/i, key: 'errors.field.playlistNameReserved' },
+  { pattern: /"Liked videos" is a reserved playlist name/i, key: 'errors.field.likedPlaylistNameReserved' },
 ];
 
 interface HeadersLike {

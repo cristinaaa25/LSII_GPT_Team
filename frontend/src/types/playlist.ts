@@ -13,6 +13,11 @@ export interface PlaylistVideo extends VideoSummary {
   addedAt: string;
 }
 
+export interface LikedVideosSummary {
+  videoCount: number;
+  thumbnail: string | null;
+}
+
 export interface PlaylistDetail {
   id: number;
   name: string;

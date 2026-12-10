@@ -13,6 +13,7 @@ const USER_MENU_LINKS = [
   { to: '/subscriptions', labelKey: 'header.subscriptions' },
   { to: '/history', labelKey: 'header.history' },
   { to: '/playlists', labelKey: 'header.playlists' },
+  { to: '/playlists/liked', labelKey: 'header.likedVideos' },
   { to: '/analytics', labelKey: 'header.analytics' },
 ];
 

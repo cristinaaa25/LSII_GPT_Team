@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import VideoDetailPage from '../VideoDetailPage';
 import { AuthContext, AuthContextType } from '../../context/AuthContext';
 import { authService } from '../../services/authService';
+import { subscribeLikedVideosChanged } from '../../services/playlistService';
 import type { VideoDetail } from '../../types/video';
 import { ToastProvider } from '../../context/ToastProvider';
 import i18n from '../../i18n';
@@ -760,5 +761,32 @@ describe('VideoDetailPage', () => {
     });
     expect(screen.getByText('Music')).toBeInTheDocument();
     expect(screen.queryByText('Música')).not.toBeInTheDocument();
+  });
+
+  it('notifies liked-videos subscribers after liking and unliking a video', async () => {
+    mockVideoResponse({ ...sampleVideo, likedByMe: false });
+    mockedPut.mockResolvedValueOnce({ data: { videoId: 42, likeCount: 351, likedByMe: true } });
+    mockedDelete.mockResolvedValueOnce({ data: { videoId: 42, likeCount: 350, likedByMe: false } });
+
+    const listener = jest.fn();
+    const unsubscribe = subscribeLikedVideosChanged(listener);
+
+    try {
+      renderAs('alice');
+
+      const likeButton = await screen.findByRole('button', { name: 'Like video' });
+      await act(async () => {
+        fireEvent.click(likeButton);
+      });
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      const unlikeButton = await screen.findByRole('button', { name: 'Unlike video' });
+      await act(async () => {
+        fireEvent.click(unlikeButton);
+      });
+      expect(listener).toHaveBeenCalledTimes(2);
+    } finally {
+      unsubscribe();
+    }
   });
 });
