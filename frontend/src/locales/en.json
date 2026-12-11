@@ -576,6 +576,7 @@
     "fullscreen": "Full screen",
     "exitFullscreen": "Exit full screen",
     "fullscreenKey": "Full screen (f)",
-    "exitFullscreenKey": "Exit full screen (f)"
+    "exitFullscreenKey": "Exit full screen (f)",
+    "loadError": "This video could not be loaded"
   }
 }

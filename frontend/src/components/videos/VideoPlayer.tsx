@@ -50,6 +50,7 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
   const [fullscreen, setFullscreen] = useState(false);
   const [active, setActive] = useState(true);
   const [focusInControls, setFocusInControls] = useState(false);
+  const [mediaError, setMediaError] = useState(false);
 
   useEffect(() => {
     setEnhanced(true);
@@ -58,9 +59,11 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
   // A new video starts from scratch
   useEffect(() => {
     setStarted(false);
+    setPlaying(false);
     setCurrentTime(0);
     setDuration(0);
     setBuffered(0);
+    setMediaError(false);
   }, [src]);
 
   // Show the controls on activity, hide them again while playing after a short idle time
@@ -162,7 +165,15 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
     }
   }, []);
 
+  const handleRetry = useCallback(() => {
+    setMediaError(false);
+    setStarted(false);
+    setPlaying(false);
+    videoRef.current?.load();
+  }, []);
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (mediaError) return;
     if (isTextField(event.target)) return;
     const target = event.target as HTMLElement;
     const onButton = target.tagName === 'BUTTON';
@@ -227,7 +238,7 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
   return (
     <div
       ref={containerRef}
-      className={`pt-player shadow-sm mb-3${showControls ? '' : ' pt-player-idle'}`}
+      className={`pt-player shadow-sm mb-3${showControls || mediaError ? '' : ' pt-player-idle'}`}
       role="region"
       aria-label={t('player.label')}
       // Focusable so the keyboard shortcuts work after clicking the video
@@ -243,11 +254,15 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
         poster={poster}
         aria-label={title}
         autoPlay={autoPlay}
-        controls={!enhanced}
+        controls={!enhanced && !mediaError}
         // No picture-in-picture: not offered by our controls nor by the browser's own menu
         disablePictureInPicture
         playsInline
-        onClick={enhanced ? togglePlay : undefined}
+        onClick={enhanced && !mediaError ? togglePlay : undefined}
+        onError={() => {
+          setMediaError(true);
+          setPlaying(false);
+        }}
         onPlay={() => {
           setPlaying(true);
           setStarted(true);
@@ -258,6 +273,7 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
         onEnded={() => setPlaying(false)}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => {
+          setMediaError(false);
           setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0);
           updateBuffered();
         }}
@@ -272,14 +288,24 @@ const VideoPlayer: React.FC<Props> = ({ src, poster, title, autoPlay = false, on
         Your browser does not support HTML5 video playback.
       </video>
 
-      {enhanced && !started && !playing && (
+      {mediaError && (
+        <div className="pt-player-error" role="alert">
+          <p className="mb-3">{t('player.loadError')}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleRetry}>
+            <Icon name="refresh" />
+            {t('common.tryAgain')}
+          </button>
+        </div>
+      )}
+
+      {enhanced && !mediaError && !started && !playing && (
         // Big centred play button before the first play; the bar's Play button is the accessible one
         <button type="button" className="pt-player-bigplay" onClick={togglePlay} tabIndex={-1} aria-hidden="true">
           <Icon name="play" filled />
         </button>
       )}
 
-      {enhanced && (
+      {enhanced && !mediaError && (
         <div
           ref={controlsRef}
           className={`pt-player-controls${showControls ? '' : ' is-hidden'}`}

@@ -36,6 +36,8 @@ export const PlaylistsPage: React.FC = () => {
 
   const [deleteTarget, setDeleteTarget] = useState<PlaylistSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [failedLikedThumb, setFailedLikedThumb] = useState<string | null>(null);
+  const likedThumbnailUrl = likedSummary ? resolveThumbnailUrl(likedSummary.thumbnail) : null;
 
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -217,14 +219,15 @@ export const PlaylistsPage: React.FC = () => {
                       <p className="card-text text-body-secondary small mb-0">
                         {t('playlists.videoCount', { count: likedSummary.videoCount })}
                       </p>
-                      {resolveThumbnailUrl(likedSummary.thumbnail) && (
+                      {likedThumbnailUrl && failedLikedThumb !== likedThumbnailUrl && (
                         <img
-                          src={resolveThumbnailUrl(likedSummary.thumbnail)!}
+                          src={likedThumbnailUrl}
                           alt=""
                           className="rounded object-fit-cover flex-shrink-0"
                           width={64}
                           height={36}
                           loading="lazy"
+                          onError={() => setFailedLikedThumb(likedThumbnailUrl)}
                         />
                       )}
                     </div>

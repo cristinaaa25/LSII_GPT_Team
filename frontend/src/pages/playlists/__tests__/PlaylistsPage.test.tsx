@@ -163,4 +163,32 @@ describe('PlaylistsPage', () => {
     });
     await waitFor(() => expect(deletePlaylist).toHaveBeenCalledWith(2));
   });
+
+  it('hides the liked-videos thumbnail gracefully when the image fails to load', () => {
+    mockedUsePlaylists.mockReturnValue({
+      playlists: [{ id: 1, name: 'Watch later', watchLater: true, videoCount: 0, createdAt: '2026-11-25T10:00:00Z' }],
+      likedSummary: { videoCount: 2, thumbnail: 'missing.webp' },
+      loading: false,
+      error: null,
+      createPlaylist: jest.fn(),
+      renamePlaylist: jest.fn(),
+      deletePlaylist: jest.fn(),
+      refresh: jest.fn(),
+    });
+
+    render(
+      <MemoryRouter>
+        <PlaylistsPage />
+      </MemoryRouter>
+    );
+
+    const likedCard = screen.getAllByRole('listitem')[1];
+    const img = likedCard.querySelector('img') as HTMLImageElement;
+    expect(img).toBeInTheDocument();
+
+    fireEvent.error(img);
+
+    expect(likedCard.querySelector('img')).not.toBeInTheDocument();
+    expect(likedCard.querySelector('svg[data-icon="thumbs-up"]')).toBeInTheDocument();
+  });
 });

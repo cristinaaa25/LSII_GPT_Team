@@ -576,6 +576,7 @@
     "fullscreen": "Pantalla completa",
     "exitFullscreen": "Salir de pantalla completa",
     "fullscreenKey": "Pantalla completa (f)",
-    "exitFullscreenKey": "Salir de pantalla completa (f)"
+    "exitFullscreenKey": "Salir de pantalla completa (f)",
+    "loadError": "No se pudo cargar el vídeo"
   }
 }
