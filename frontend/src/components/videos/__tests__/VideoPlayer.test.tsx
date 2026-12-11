@@ -234,4 +234,36 @@ describe('VideoPlayer', () => {
     expect(screen.queryByRole('button', { name: /picture in picture/i })).not.toBeInTheDocument();
     expect(video).toHaveAttribute('disablepictureinpicture');
   });
+
+  it('shows an error overlay when the video fails to load, retries on click, and resets when src changes', () => {
+    const { container, rerender } = render(<VideoPlayer src="/missing.mp4" title="Missing" />);
+    const video = screen.getByLabelText('Missing') as HTMLVideoElement;
+    const loadMock = jest.fn();
+    Object.defineProperty(video, 'load', { configurable: true, value: loadMock });
+
+    expect(container.querySelector('.pt-player-bigplay')).toBeInTheDocument();
+
+    fireEvent.error(video);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This video could not be loaded');
+    expect(container.querySelector('.pt-player-bigplay')).not.toBeInTheDocument();
+    expect(container.querySelector('.pt-player-controls')).not.toBeInTheDocument();
+
+    // Keyboard shortcuts are ignored while in error state
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Video player' }), { key: 'k' });
+    expect(playMock).not.toHaveBeenCalled();
+
+    // Retry clears the error state and calls video.load()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(loadMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(container.querySelector('.pt-player-bigplay')).toBeInTheDocument();
+
+    // Changing src also clears an active error state
+    fireEvent.error(video);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    rerender(<VideoPlayer src="/other.mp4" title="Other" />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(container.querySelector('.pt-player-bigplay')).toBeInTheDocument();
+  });
 });

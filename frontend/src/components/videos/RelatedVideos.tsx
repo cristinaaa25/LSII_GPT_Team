@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useHoverPreview } from '../../hooks/useHoverPreview';
@@ -32,6 +32,8 @@ const RelatedVideoCard: React.FC<RelatedVideoCardProps> = ({ video }) => {
   const detailRoute = `/videos/${video.id}`;
   const authorRoute = `/users/${encodeURIComponent(video.author)}`;
   const thumbnailUrl = resolveThumbnailUrl(video.thumbnail);
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null);
+  const showThumbnail = Boolean(thumbnailUrl && failedThumbnailUrl !== thumbnailUrl);
   const duration = formatDuration(video.duration);
   const { previewSrc, videoRef, isPreviewVisible, onMouseEnter, onMouseLeave, onVideoError } = useHoverPreview(video);
 
@@ -49,8 +51,14 @@ const RelatedVideoCard: React.FC<RelatedVideoCardProps> = ({ video }) => {
         tabIndex={-1}
         aria-hidden="true"
       >
-        {thumbnailUrl ? (
-          <img src={thumbnailUrl} alt="" className="pt-related-thumb-media" loading="lazy" />
+        {showThumbnail && thumbnailUrl ? (
+          <img
+            src={thumbnailUrl}
+            alt=""
+            className="pt-related-thumb-media"
+            loading="lazy"
+            onError={() => setFailedThumbnailUrl(thumbnailUrl)}
+          />
         ) : (
           <div className="d-flex align-items-center justify-content-center pt-related-thumb-media pt-thumb-placeholder">
             <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

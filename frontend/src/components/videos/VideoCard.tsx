@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useHoverPreview } from '../../hooks/useHoverPreview';
@@ -30,6 +30,8 @@ const VideoCard: React.FC<VideoCardProps> = ({ video }) => {
   /** Computed media base URL for fetching static thumbnail assets. */
   const mediaBaseUrl = getEnv().MEDIA_BASE_URL;
   const computedThumbnailUrl = video.thumbnail ? `${mediaBaseUrl}/${video.thumbnail}` : null;
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null);
+  const showThumbnail = Boolean(computedThumbnailUrl && failedThumbnailUrl !== computedThumbnailUrl);
 
   /** Delayed, muted hover preview shared with the related-video cards. */
   const { previewSrc, videoRef, isPreviewVisible, onMouseEnter, onMouseLeave, onVideoError } = useHoverPreview(video);
@@ -57,8 +59,14 @@ const VideoCard: React.FC<VideoCardProps> = ({ video }) => {
       >
         <div className="position-relative">
           <div className="ratio ratio-16x9 pt-thumb overflow-hidden">
-            {computedThumbnailUrl ? (
-              <img src={computedThumbnailUrl} alt="" className="object-fit-cover" loading="lazy" />
+            {showThumbnail && computedThumbnailUrl ? (
+              <img
+                src={computedThumbnailUrl}
+                alt=""
+                className="object-fit-cover"
+                loading="lazy"
+                onError={() => setFailedThumbnailUrl(computedThumbnailUrl)}
+              />
             ) : (
               <div className="d-flex align-items-center justify-content-center pt-thumb-placeholder">
                 <svg width="48" height="48" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

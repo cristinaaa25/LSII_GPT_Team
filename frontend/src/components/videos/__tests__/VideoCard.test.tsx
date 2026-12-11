@@ -591,4 +591,31 @@ describe('VideoCard', () => {
     expect(playMock).not.toHaveBeenCalled();
     expect(video).toHaveClass('d-none');
   });
+
+  it('falls back to the placeholder when the thumbnail image fails to load and resets on thumbnail change', () => {
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <VideoCard
+          video={{ id: 1, title: 'Cats', author: 'Cat Channel', duration: 100, views: 1, thumbnail: 'missing.webp' }}
+        />
+      </MemoryRouter>
+    );
+
+    const img = container.querySelector('img') as HTMLImageElement;
+    expect(img).toBeInTheDocument();
+
+    fireEvent.error(img);
+
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+    expect(container.querySelector('.pt-thumb-placeholder')).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <VideoCard
+          video={{ id: 1, title: 'Cats', author: 'Cat Channel', duration: 100, views: 1, thumbnail: 'recovered.webp' }}
+        />
+      </MemoryRouter>
+    );
+    expect(container.querySelector('img')).toHaveAttribute('src', 'development/recovered.webp');
+  });
 });

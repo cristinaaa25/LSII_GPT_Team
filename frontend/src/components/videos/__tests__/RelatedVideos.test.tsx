@@ -198,5 +198,16 @@ describe('RelatedVideos', () => {
       expect(playMock).not.toHaveBeenCalled();
       expect(first.querySelector('video')).toHaveClass('d-none');
     });
+
+    it('falls back to the placeholder when a related thumbnail image fails to load', async () => {
+      const { first } = await renderTwoCards();
+      const img = first.querySelector('img') as HTMLImageElement;
+      expect(img).toBeInTheDocument();
+
+      fireEvent.error(img);
+
+      expect(first.querySelector('img')).not.toBeInTheDocument();
+      expect(first.querySelector('.pt-thumb-placeholder')).toBeInTheDocument();
+    });
   });
 });

@@ -150,4 +150,23 @@ describe('SortableVideoTable', () => {
     rows = screen.getAllByRole('row');
     expect(rows[1]).toHaveTextContent('Gamma Video'); // Nov 1
   });
+
+  it('falls back to the placeholder when a row thumbnail image fails to load', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <SortableVideoTable videos={sampleVideos} />
+      </MemoryRouter>
+    );
+
+    const rows = screen.getAllByRole('row');
+    // Second data row is Alpha Video (100 views) with thumbnail 'alpha.webp'
+    const img = rows[2].querySelector('img') as HTMLImageElement;
+    expect(img).toBeInTheDocument();
+
+    fireEvent.error(img);
+
+    expect(rows[2].querySelector('img')).not.toBeInTheDocument();
+    expect(rows[2].querySelector('.pt-thumb-placeholder')).toBeInTheDocument();
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+  });
 });

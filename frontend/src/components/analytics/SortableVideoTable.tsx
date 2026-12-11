@@ -24,6 +24,7 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
   const { t } = useTranslation();
   const [sortField, setSortField] = useState<SortField>('views');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, true>>({});
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -151,8 +152,13 @@ export const SortableVideoTable: React.FC<Props> = ({ videos }) => {
                             flexShrink: 0,
                           }}
                         >
-                          {thumb ? (
-                            <img src={thumb} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          {thumb && !failedThumbs[thumb] ? (
+                            <img
+                              src={thumb}
+                              alt=""
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              onError={() => setFailedThumbs((prev) => ({ ...prev, [thumb]: true }))}
+                            />
                           ) : (
                             <div
                               className="d-flex w-100 h-100 justify-content-center align-items-center pt-thumb-placeholder"
