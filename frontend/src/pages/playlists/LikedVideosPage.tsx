@@ -50,23 +50,14 @@ export const LikedVideosPage: React.FC = () => {
         </Link>
       </div>
 
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div className="d-flex align-items-center gap-2">
-          <Icon name="thumbs-up" size={24} />
-          <h1 className="h3 mb-0">{t('likedVideos.title')}</h1>
-          <span className="text-body-secondary fs-5">({totalVideos})</span>
-          <span className="badge bg-secondary-subtle text-secondary-emphasis d-inline-flex align-items-center gap-1">
-            <Icon name="lock" size={12} />
-            {t('playlists.system')}
-          </span>
-        </div>
-
-        {videos.length > 0 && (
-          <Link to={`/videos/${videos[0].id}`} className="btn btn-primary">
-            <Icon name="play" />
-            {t('likedVideos.playAll')}
-          </Link>
-        )}
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <Icon name="thumbs-up" size={24} />
+        <h1 className="h3 mb-0">{t('likedVideos.title')}</h1>
+        <span className="text-body-secondary fs-5">({totalVideos})</span>
+        <span className="badge bg-secondary-subtle text-secondary-emphasis d-inline-flex align-items-center gap-1">
+          <Icon name="lock" size={12} />
+          {t('playlists.system')}
+        </span>
       </div>
 
       {videos.length === 0 ? (

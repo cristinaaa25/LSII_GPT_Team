@@ -410,8 +410,7 @@
     "liked": "Te gustó {{ago}}",
     "remove": "Quitar de Vídeos que me gustan",
     "removeLabel": "Quitar de Vídeos que me gustan: {{title}}",
-    "removing": "Quitando...",
-    "playAll": "Reproducir todo"
+    "removing": "Quitando..."
   },
   "savePlaylist": {
     "save": "Guardar",

@@ -2,7 +2,7 @@
  * @file LikedVideosPage.test.tsx
  * @description Integration test suite for {@link LikedVideosPage} and its routing behavior inside
  * {@link AppContent}. Covers loading/error/retry states, empty catalog prompt, paginated list
- * rendering, "Play all" and "Load more" actions, optimistic removal and rollback with toast alerts,
+ * rendering, "Load more" pagination, optimistic removal and rollback with toast alerts,
  * and verification that `/playlists/liked` queries `/users/me/liked-videos` rather than `/playlists/liked`.
  */
 
@@ -124,7 +124,7 @@ describe('LikedVideosPage integration test suite', () => {
   });
 
   /**
-   * Verifies that an empty liked-videos collection displays the catalog link and omits "Play all".
+   * Verifies that an empty liked-videos collection displays the catalog link.
    */
   it('renders empty state with a link to the catalog', async () => {
     mockedGet.mockResolvedValueOnce({
@@ -135,14 +135,13 @@ describe('LikedVideosPage integration test suite', () => {
 
     expect(await screen.findByText('Videos you like will appear here')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Browse videos' })).toHaveAttribute('href', '/');
-    expect(screen.queryByRole('link', { name: 'Play all' })).not.toBeInTheDocument();
   });
 
   /**
-   * Verifies system playlist metadata (no Rename/Delete buttons), "Play all" target, incremental
+   * Verifies system playlist metadata (no Rename/Delete buttons), incremental
    * pagination via "Load more", and optimistic removal via `DELETE /api/videos/{id}/like`.
    */
-  it('lists liked videos, supports Play all and Load more, and removes optimistically', async () => {
+  it('lists liked videos, supports Load more, and removes optimistically', async () => {
     const firstPageData = {
       content: [makeLikedVideo(20, 'Newest Like'), makeLikedVideo(10, 'Older Like')],
       page: 0,
@@ -170,7 +169,6 @@ describe('LikedVideosPage integration test suite', () => {
     expect(screen.getByText('System')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Play all' })).toHaveAttribute('href', '/videos/20');
     expect(screen.getByRole('article', { name: 'Newest Like' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Older Like' })).toBeInTheDocument();
 
