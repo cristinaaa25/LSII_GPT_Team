@@ -1,7 +1,7 @@
 # Minor fixes batch
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-02 (PR #51)
+**Approved by:** team review in PR #51 (approved by cristinaaa25)
 **Used for:** a batch of small, independent review fixes (one commit per item): idempotent inserts under
 concurrency, case-insensitive uniqueness, locale-aware number formatting, re-translating stored errors,
 offset pagination after deletes, post-login redirect, dead code, and translating fixed labels for display.

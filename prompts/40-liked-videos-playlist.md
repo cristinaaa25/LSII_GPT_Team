@@ -1,7 +1,7 @@
 # Liked videos playlist
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-10 (PR #53)
+**Approved by:** merged by cristinaaa25 in PR #53
 **Used for:** adding a system playlist whose contents are derived from another feature's state (likes), read-only
 from the playlist side, without duplicating data.
 

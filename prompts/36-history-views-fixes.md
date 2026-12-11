@@ -1,7 +1,7 @@
 # History and views fixes
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-02 (PR #50)
+**Approved by:** team review in PR #50 (approved by cristinaaa25)
 **Used for:** fixing review findings in watch history (hide views instead of detaching the viewer) and making
 entities with an assigned id insert instead of merge (`Persistable`), with regression tests.
 
