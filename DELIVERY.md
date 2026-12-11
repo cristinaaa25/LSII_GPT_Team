@@ -37,10 +37,23 @@
 
 
 #### How to run the project
-```shell
-cp .env.example .env
-docker compose up --build
-```
+
+1. Generate the video store once (see [DEVELOPMENT.md](DEVELOPMENT.md#1-generate-the-video-store)); without it the
+   catalog is empty:
+   ```shell
+   cd tooling/videoGrabber
+   pip install -r dependencies.txt
+   python3 main.py --store=/absolute/path/to/videos --id=10 --videos=../../resources/video_list.txt
+   ```
+2. Create `.env` and set `ENV_PROTUBE_STORE_DIR` to that folder, ending with `/` (the default `./videos/` only works
+   if the store was generated there):
+   ```shell
+   cp .env.example .env
+   ```
+3. Build and start the app and the database, then open <http://localhost:8080>:
+   ```shell
+   docker compose up --build
+   ```
 
 ### Improvements
 
@@ -72,11 +85,11 @@ docker compose up --build
 
 | Feature                                                          | Done | Comments |
 |------------------------------------------------------------------|:----:|----------|
-| Code quality toolings (SonarQube, ESLint, etc.)                  |  ✔️  | ESLint, Prettier, TypeScript strict build & `eclipse-formatter.xml` (CI enforced) |
+| Code quality toolings (SonarQube, ESLint, etc.)                  |  ✔️  | ESLint + Prettier (`npm run lint`) and TypeScript strict build, both enforced in CI; shared Java formatter profile for the IDE (`backend/eclipse-formatter.xml`) |
 | More than 90% of test coverage                                   |  ✔️  | Backend JaCoCo: 95.94% instructions / 96.02% lines (84.22% branches); Frontend Jest: 97.31% statements / 98.46% lines (91.35% branches), with zero React `act(...)` warnings |
 | Use a static server to save resources (Cloudinary, AWS S3, etc.) |  ❌  | Media stored locally in `ENV_PROTUBE_STORE_DIR` and served via `/media/**` |
 | Use of a caching system (Redis, Memcached, etc.)                 |  ❌  |          |
-| Use of design patterns                                           |  ✔️  | Layered architecture, immutable record DTOs, custom React hooks + service layer, `@RestControllerAdvice` (`ARQUITECTURA.md`) |
+| Use of design patterns                                           |  ✔️  | Layered architecture, immutable record DTOs, custom React hooks + service layer, `@RestControllerAdvice` (see [DEVELOPMENT.md](DEVELOPMENT.md) and [AGENTS.md](AGENTS.md)) |
 | Documentation (Swagger, JSDocs etc.)                             |  ✔️  | SpringDoc OpenAPI / Swagger UI at `/swagger-ui.html` and `/v3/api-docs` |
 | Login rate limiting (security)                                   |  ✔️  | Per-instance thread-safe `LoginRateLimiter` (`ConcurrentHashMap` + `Clock` + `@Scheduled` cleanup) protecting `POST /api/auth/login` (`max-attempts=5`, `window-minutes=15`), returning `429` + `Retry-After` with localized countdown (`LoginPage`) |
 | Feature-based frontend architecture                              |  ✔️  | React UI organized into route-level `src/pages/<feature>/` and reusable `src/components/<feature>/` with colocated `__tests__/` directories (`auth`, `videos`, `playlists`, `subscriptions`, `profile`, `analytics`, `layout`, `ui`) and `src/__tests__/App.test.tsx` |
@@ -129,6 +142,6 @@ These tables transcribe the sprint organization board that the whole team kept i
 |     1     | 19 · Video likes | 20 · Delete own video<br>21 · Swagger UI | — | 22 · Prefix search |
 |     2     | 23 · Edit/delete comments | 24 · Filter & sort catalog | 25 · 404 Not Found page | 26 · Subscriptions |
 |     3     | 27 · Watch history | 28 · Playlists / Watch later | 29 · Unique views | 30 · Visual refresh + dark mode + responsive/a11y |
-|     4     | 32 · Related videos | 41 · Test coverage & E2E gaps<br>42 · Organize frontend pages & components<br>43 · Graceful missing-media handling<br>44 · Final delivery & cleanup | 31 · Hover video preview<br>35 · Login rate limiting<br>40 · Liked videos system playlist | 33 · Related video cards fix & shared hover preview<br>34 · Languages (`ca`/`es`/`en`) |
+|     4     | 32 · Related videos | 41 · Test coverage & E2E gaps<br>42 · Organize frontend pages & components<br>43 · Graceful missing-media handling<br>44 · Final delivery & cleanup | 31 · Hover video preview<br>35 · Login rate limiting<br>40 · Liked videos system playlist | 33 · Related video cards fix & shared hover preview<br>34 · Languages (`ca`/`es`/`en`)<br>36 · Watch history & views fixes<br>37 · Login rate-limit fixes<br>38 · Themed language selector<br>39 · Minor review fixes & translated categories |
 
 > **Note on reassignments vs. the initial Drive board:** `21 · Swagger UI` (originally planned for Noel in Phase 1) was implemented by **Cristina** between tasks `20` and `24`, and `35 · Login rate limiting` (originally planned for Cristina) was implemented by **Noel** in Phase 4 after task `33`.

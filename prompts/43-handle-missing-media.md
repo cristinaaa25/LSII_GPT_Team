@@ -1,7 +1,7 @@
 # Handle missing or unreadable media files
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-11 (PR #56)
+**Approved by:** merged by cristinaaa25 in PR #56
 **Used for:** graceful missing-media handling across the backend store importer (skipping store entries missing `.mp4` and nulling missing `.webp` thumbnails), the custom HTML5 video player (`onError` overlay with retry), and video thumbnail `<img>` fallbacks across the frontend.
 
 ## Prompt

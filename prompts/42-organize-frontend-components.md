@@ -1,7 +1,7 @@
 # Organize frontend pages and components by feature
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-10 (PR #55)
+**Approved by:** merged by cristinaaa25 in PR #55
 **Used for:** reorganizing a flat `frontend/src/components/` directory into feature-grouped route-level pages (`frontend/src/pages/<feature>/`) and reusable/sub-components (`frontend/src/components/<feature>/`) with colocated `__tests__/`, preserving git rename history and updating all imports, Jest mocks, and agent documentation without behavioural changes.
 
 ## Prompt

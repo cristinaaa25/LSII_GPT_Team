@@ -1,7 +1,7 @@
 # Login rate limit fixes
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-02 (PR #50)
+**Approved by:** team review in PR #50 (approved by cristinaaa25)
 **Used for:** hardening an in-memory login rate limiter after review: per-account keys, a per-IP limit, atomic
 reservation of attempts, and blocking the login form during the 429 countdown.
 

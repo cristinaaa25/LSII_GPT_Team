@@ -1,7 +1,7 @@
 # Complete test coverage and E2E gaps
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-10 (PR #54)
+**Approved by:** merged by cristinaaa25 in PR #54
 **Used for:** closing remaining E2E (Playwright) and frontend unit test (Jest + RTL) gaps, improving branch coverage on targeted modules, and eliminating React `act(...)` console warnings without lowering thresholds.
 
 ## Prompt
