@@ -13,7 +13,7 @@ test.describe('Watch History', () => {
 
     // Navigate to History via the user menu -> initially empty
     await page.getByRole('button', { name: 'User menu' }).click();
-    await page.getByRole('link', { name: 'History' }).click();
+    await page.locator('header').getByRole('link', { name: 'History', exact: true }).click();
     await expect(page).toHaveURL('/history');
     await expect(page.getByText('You have not watched any videos yet.')).toBeVisible();
 
@@ -39,7 +39,7 @@ test.describe('Watch History', () => {
 
     // Open History and verify the watched video appears with "Watched ..."
     await page.getByRole('button', { name: 'User menu' }).click();
-    await page.getByRole('link', { name: 'History' }).click();
+    await page.locator('header').getByRole('link', { name: 'History', exact: true }).click();
     await expect(page).toHaveURL('/history');
 
     const historyRegion = page.getByRole('region', { name: 'Watched videos' });

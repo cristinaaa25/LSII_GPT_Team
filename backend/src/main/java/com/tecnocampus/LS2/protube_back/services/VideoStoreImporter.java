@@ -105,11 +105,30 @@ public class VideoStoreImporter {
             LOG.debug("Video {} already imported, skipping", json.id());
             return false;
         }
-        transactionTemplate.executeWithoutResult(status -> persist(json));
+        Path videoFile = file.resolveSibling(json.id() + ".mp4");
+        if (!hasNonEmptyRegularFile(videoFile)) {
+            LOG.warn("Skipping video {}: missing or empty media file {}", json.id(), videoFile);
+            return false;
+        }
+        Path thumbFile = file.resolveSibling(json.id() + ".webp");
+        String thumbnailUrl = Files.isRegularFile(thumbFile) ? json.id() + ".webp" : null;
+        transactionTemplate.executeWithoutResult(status -> persist(json, thumbnailUrl));
         return true;
     }
 
-    private void persist(StoreVideoJson json) {
+    private static boolean hasNonEmptyRegularFile(Path path) {
+        if (!Files.isRegularFile(path)) {
+            return false;
+        }
+        try {
+            return Files.size(path) > 0;
+        } catch (IOException e) {
+            LOG.warn("Cannot inspect media file {}: {}", path, e.getMessage());
+            return false;
+        }
+    }
+
+    private void persist(StoreVideoJson json, String thumbnailUrl) {
         StoreVideoJson.Meta meta = json.meta();
         String authorName = json.user() != null ? json.user() : meta != null ? meta.channel() : null;
 
@@ -117,7 +136,7 @@ public class VideoStoreImporter {
                 truncate(json.title(), MAX_TEXT),
                 meta != null ? meta.description() : null,
                 json.id() + ".mp4",
-                json.id() + ".webp",
+                thumbnailUrl,
                 json.duration(),
                 json.width(),
                 json.height(),

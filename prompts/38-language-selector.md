@@ -1,7 +1,7 @@
 # Language selector menu
 
-**Approved on:** pending (PR #<n>)
-**Approved by:** pending team review
+**Approved on:** 2026-12-02 (PR #50)
+**Approved by:** team review in PR #50 (approved by cristinaaa25)
 **Used for:** replacing a native `<select>` in the header with an accessible, themed menu button (menu-button
 pattern with `menuitemradio` items) and its Jest tests.
 

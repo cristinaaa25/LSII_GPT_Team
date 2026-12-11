@@ -43,6 +43,6 @@ test.describe('Video Upload (US-06)', () => {
     await expect(page.getByText('#playwright')).toBeVisible();
 
     // Verify owner controls are present
-    await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   });
 });

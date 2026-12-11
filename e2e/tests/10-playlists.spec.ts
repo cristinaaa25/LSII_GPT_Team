@@ -20,7 +20,7 @@ test.describe('Playlists and Watch Later', () => {
     await expect(page).toHaveURL(/\/videos\/\d+/);
 
     // Open Save dropdown -> Watch later appears first
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     const watchLaterCheckbox = page.getByLabel(/Watch later/i);
     await expect(watchLaterCheckbox).toBeVisible();
     // Controlled checkbox updates after the PUT request finishes, so click + toBeChecked instead of .check()
@@ -36,7 +36,7 @@ test.describe('Playlists and Watch Later', () => {
     // Close the Save menu, then navigate to Playlists via the header user menu
     await page.getByRole('button', { name: 'Close save menu' }).click();
     await page.getByRole('button', { name: 'User menu' }).click();
-    await page.getByRole('link', { name: 'Playlists' }).click();
+    await page.locator('header').getByRole('link', { name: 'Playlists', exact: true }).click();
     await expect(page).toHaveURL('/playlists');
 
     await expect(page.getByRole('link', { name: 'Watch later' })).toBeVisible();

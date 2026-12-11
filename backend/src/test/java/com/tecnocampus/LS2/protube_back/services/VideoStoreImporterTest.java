@@ -85,6 +85,8 @@ class VideoStoreImporterTest {
     @Test
     void importsVideoWithAuthorMetadataAndComments() throws IOException {
         write("42.json", VIDEO_42);
+        write("42.mp4", "video-bytes");
+        write("42.webp", "thumb-bytes");
 
         assertThat(importer.importAll(store)).isEqualTo(1);
         entityManager.flush();
@@ -124,9 +126,11 @@ class VideoStoreImporterTest {
     @Test
     void importIsIdempotentAndReusesExistingAuthors() throws IOException {
         write("42.json", VIDEO_42);
+        write("42.mp4", "video-bytes");
         assertThat(importer.importAll(store)).isEqualTo(1);
 
         write("43.json", VIDEO_43);
+        write("43.mp4", "video-bytes");
         assertThat(importer.importAll(store)).isEqualTo(1);
         assertThat(importer.importAll(store)).isZero();
 
@@ -142,6 +146,7 @@ class VideoStoreImporterTest {
         write("3_tmp.info.json", VIDEO_42);
         write("notes.txt", "hello");
         write("42.json", VIDEO_42);
+        write("42.mp4", "video-bytes");
 
         assertThat(importer.importAll(store)).isEqualTo(1);
         assertThat(videoRepository.count()).isEqualTo(1);
@@ -150,12 +155,43 @@ class VideoStoreImporterTest {
     @Test
     void usesFallbacksWhenMetadataIsMissing() throws IOException {
         write("44.json", "{\"id\": 44, \"title\": \"Bare\"}");
+        write("44.mp4", "video-bytes");
 
         assertThat(importer.importAll(store)).isEqualTo(1);
 
         Video video = videoRepository.findAll().get(0);
         assertThat(video.getViewCount()).isZero();
         assertThat(video.getUploader().getUsername()).isEqualTo(VideoStoreImporter.UNKNOWN_USER);
+        assertThat(video.getThumbnailUrl()).isNull();
+    }
+
+    @Test
+    void skipsVideoWhenMp4FileIsMissing() throws IOException {
+        write("42.json", VIDEO_42);
+        write("42.webp", "thumb-bytes");
+
+        assertThat(importer.importAll(store)).isZero();
+        assertThat(videoRepository.count()).isZero();
+    }
+
+    @Test
+    void skipsVideoWhenMp4FileIsEmpty() throws IOException {
+        write("42.json", VIDEO_42);
+        write("42.mp4", "");
+
+        assertThat(importer.importAll(store)).isZero();
+        assertThat(videoRepository.count()).isZero();
+    }
+
+    @Test
+    void importsVideoWithNullThumbnailWhenWebpIsMissing() throws IOException {
+        write("42.json", VIDEO_42);
+        write("42.mp4", "video-bytes");
+
+        assertThat(importer.importAll(store)).isEqualTo(1);
+        Video video = videoRepository.findAll().get(0);
+        assertThat(video.getVideoUrl()).isEqualTo("42.mp4");
+        assertThat(video.getThumbnailUrl()).isNull();
     }
 
     @Test

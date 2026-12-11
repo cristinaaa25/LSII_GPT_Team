@@ -52,6 +52,7 @@
       "playlistNameRequired": "El nombre de la lista es obligatorio.",
       "playlistNameTooLong": "El nombre de la lista no puede superar los {{max}} caracteres.",
       "playlistNameReserved": "El nombre \"Watch later\" está reservado.",
+      "likedPlaylistNameReserved": "El nombre \"Liked videos\" está reservado.",
       "tagBlank": "Las etiquetas no pueden estar vacías.",
       "categoryBlank": "Las categorías no pueden estar vacías."
     },
@@ -63,6 +64,9 @@
       "clearHistory": "No se ha podido borrar el historial",
       "playlist": "No se ha podido cargar la lista",
       "playlists": "No se han podido cargar las listas",
+      "likedVideos": "No se han podido cargar los vídeos que te gustan",
+      "moreLikedVideos": "No se han podido cargar más vídeos que te gustan",
+      "unlikeVideo": "No se ha podido quitar el vídeo de Vídeos que me gustan",
       "profile": "No se ha podido cargar el perfil",
       "moreVideos": "No se han podido cargar más vídeos",
       "relatedVideos": "No se han podido cargar los vídeos relacionados",
@@ -86,6 +90,7 @@
     "subscriptions": "Suscripciones",
     "history": "Historial",
     "playlists": "Listas",
+    "likedVideos": "Vídeos que me gustan",
     "analytics": "Estadísticas",
     "publicProfile": "Perfil público",
     "logout": "Cerrar sesión",
@@ -343,6 +348,8 @@
   "playlists": {
     "title": "Listas",
     "watchLater": "Ver más tarde",
+    "likedVideos": "Vídeos que me gustan",
+    "system": "Sistema",
     "loading": "Cargando listas",
     "loadErrorTitle": "Error al cargar las listas",
     "tryAgain": "Reintentar",
@@ -393,6 +400,17 @@
     "removeLabel": "Quitar {{title}} de la lista",
     "removing": "Quitando...",
     "remove": "Quitar"
+  },
+  "likedVideos": {
+    "title": "Vídeos que me gustan",
+    "loading": "Cargando vídeos que te gustan",
+    "loadErrorTitle": "Error al cargar los vídeos que te gustan",
+    "empty": "Los vídeos que te gusten aparecerán aquí",
+    "videos": "Vídeos que me gustan",
+    "liked": "Te gustó {{ago}}",
+    "remove": "Quitar de Vídeos que me gustan",
+    "removeLabel": "Quitar de Vídeos que me gustan: {{title}}",
+    "removing": "Quitando..."
   },
   "savePlaylist": {
     "save": "Guardar",
@@ -557,6 +575,7 @@
     "fullscreen": "Pantalla completa",
     "exitFullscreen": "Salir de pantalla completa",
     "fullscreenKey": "Pantalla completa (f)",
-    "exitFullscreenKey": "Salir de pantalla completa (f)"
+    "exitFullscreenKey": "Salir de pantalla completa (f)",
+    "loadError": "No se pudo cargar el vídeo"
   }
 }
