@@ -410,8 +410,7 @@
     "liked": "Liked {{ago}}",
     "remove": "Remove from Liked videos",
     "removeLabel": "Remove from Liked videos: {{title}}",
-    "removing": "Removing...",
-    "playAll": "Play all"
+    "removing": "Removing..."
   },
   "savePlaylist": {
     "save": "Save",

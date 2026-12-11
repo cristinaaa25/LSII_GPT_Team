@@ -410,8 +410,7 @@
     "liked": "T'ha agradat {{ago}}",
     "remove": "Treu de Vídeos que m'agraden",
     "removeLabel": "Treu de Vídeos que m'agraden: {{title}}",
-    "removing": "Traient...",
-    "playAll": "Reprodueix-ho tot"
+    "removing": "Traient..."
   },
   "savePlaylist": {
     "save": "Desa",
